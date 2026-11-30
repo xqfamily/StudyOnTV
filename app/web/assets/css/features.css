@@ -388,15 +388,31 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 }
 
 /* =================== 趣味指读微动画绘本舞台与逐字变色 =================== */
+.story-title { font-size: 32px; margin-bottom: 6px; }
 .story-stage-wrap {
   width: 100%; max-width: 980px; margin: 0 auto 12px;
   display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center;
+}
+.story-right-col {
+  width: 100%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center;
 }
 .story-svg-box {
   width: 100%; max-width: 680px; height: 196px; border-radius: 18px; overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.14); background: #0f172a;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4); margin-bottom: 12px;
   display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+}
+.story-end-bar {
+  display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.story-end-btn {
+  padding: 10px 22px; margin: 4px 8px; border-radius: 999px; font-size: 18px; font-weight: 800;
+  border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: #f8fafc; cursor: pointer;
+}
+.story-end-btn.primary {
+  background: #f59e0b; border-color: #fde047; color: #111827;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.5);
 }
 .story-svg-box svg { width: 100%; height: 100%; display: block; }
 .story-text-card {
@@ -455,4 +471,32 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .story-svg-box { height: 140px; margin-bottom: 8px; }
   .story-char .sotv-ruby-hz { font-size: 28px; min-width: 42px; }
   .story-char .sotv-ruby-py .sotv-py { font-size: 14px; }
+}
+
+/* 矮宽横屏（如 440dpi 手机横屏 873x393）：切换为「左 SVG 微动画 + 右注音指读」两栏，避免底部触底 */
+@media (max-height: 480px) {
+  .lesson-wrap { padding: 6px 16px 8px; min-height: calc(100vh - 54px); }
+  .lesson-head { margin-bottom: 4px; }
+  .lesson-pill { padding: 2px 9px; font-size: 12px; }
+  .story-title { font-size: 22px; margin: 0 0 6px; }
+  .story-stage-wrap {
+    -webkit-flex-direction: row; flex-direction: row;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .story-svg-box {
+    width: 42%; max-width: 360px; height: 168px; margin: 0 14px 0 0; -webkit-flex-shrink: 0; flex-shrink: 0;
+  }
+  .story-right-col { width: 56%; -webkit-flex: 1; flex: 1; min-width: 0; }
+  .story-text-card { padding: 10px 14px; border-radius: 14px; }
+  .story-char { margin: 2px 3px; }
+  .story-char .sotv-ruby-py { min-height: 18px; margin-bottom: 1px; }
+  .story-char .sotv-ruby-py .sotv-py { font-size: 13px; }
+  .story-char .sotv-ruby-hz { font-size: 24px; min-width: 36px; line-height: 1.35em; }
+  .story-punc { font-size: 22px; margin: 0 1px 6px; }
+  .story-progress-dots { margin-top: 6px; }
+  .story-end-bar { margin-top: 6px; }
+  .story-end-btn { padding: 6px 14px; font-size: 14px; }
+  .lesson-foot { padding-top: 6px; }
 }

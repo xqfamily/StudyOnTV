@@ -63,11 +63,12 @@ object CoreBridge {
         call(context, "mediaPause", action)
     }
 
-    fun speech(context: Context, action: String, text: String = "", lang: String = "", url: String = ""): String {
+    fun speech(context: Context, action: String, text: String = "", lang: String = "", url: String = "", speed: Float = 1.0f): String {
         val b = call(context, "speech", action, Bundle().apply {
             if (text.isNotEmpty()) putString("text", text)
             if (lang.isNotEmpty()) putString("lang", lang)
             if (url.isNotEmpty()) putString("url", url)
+            putFloat("speed", speed)
         })
         return b.getString("result") ?: "{}"
     }

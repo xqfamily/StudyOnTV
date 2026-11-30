@@ -3,6 +3,7 @@ package com.studyontv.tv
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -102,9 +103,10 @@ object SpeechReader {
      * 朗读。`language` 是题目语言；引擎不支持时先回落设备默认语言，再不行回报失败。
      * `notice` 由桥传入，失败时回调（网页里有 window.SOTV_SPEECH_NOTICE 就能显示提示）。
      */
-    fun read(context: Context, text: String, language: String = "", notice: ((JSONObject) -> Unit)? = null) {
+    fun read(context: Context, text: String, language: String = "", notice: ((JSONObject) -> Unit)? = null, speed: Float = 1.0f) {
         if (text.isBlank()) return
         val app = context.applicationContext
+        val safeSpeed = speed.coerceIn(0.6f, 1.5f)
         main.post {
             stopNow(); val request = generation
             this.notice = notice
@@ -124,14 +126,15 @@ object SpeechReader {
                 "" -> language          // 跟随题目
                 else -> override
             }
-            if (chosen == "system") systemRead(app, clean, spoken, request)
+            if (chosen == "system") systemRead(app, clean, spoken, request, "system", safeSpeed)
             else cloudPart(app, clean.chunked(150), 0, spoken, config, chosen, request)
         }
     }
 
     /** 题目音频（支持用 `|` 分隔多个 URL 顺序播报，如“题干语音|读音发音”）。 */
-    fun playAudio(context: Context, url: String, notice: ((JSONObject) -> Unit)? = null) {
+    fun playAudio(context: Context, url: String, notice: ((JSONObject) -> Unit)? = null, speed: Float = 1.0f) {
         val app = context.applicationContext
+        val safeSpeed = speed.coerceIn(0.6f, 1.5f)
         val queue = url.split('|').map { it.trim() }.filter { it.isNotEmpty() }
         // 地址本身不合法：不排队到主线程，直接同步回报（回归测试可断言 status()）
         if (queue.isEmpty() || queue.any { !(it.startsWith("https://") || it.startsWith("http://")) }) {
@@ -142,11 +145,11 @@ object SpeechReader {
             stopNow(); val request = generation
             this.notice = notice
             cachedContext = app
-            playAudioItem(app, queue, 0, request)
+            playAudioItem(app, queue, 0, request, safeSpeed)
         }
     }
 
-    private fun playAudioItem(app: Context, queue: List<String>, index: Int, request: Int) {
+    private fun playAudioItem(app: Context, queue: List<String>, index: Int, request: Int, speed: Float = 1.0f) {
         if (request != generation) return
         if (index >= queue.size) {
             markSpeaking(false)
@@ -159,7 +162,13 @@ object SpeechReader {
             player = MediaPlayer().apply {
                 setAudioAttributes(attributes); setDataSource(currentUrl)
                 setOnPreparedListener {
-                    if (request == generation) { markSpeaking(true); start() } else release()
+                    if (request == generation) {
+                        markSpeaking(true)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && kotlin.math.abs(speed - 1.0f) > 0.02f) {
+                            try { playbackParams = playbackParams.setSpeed(speed) } catch (_: Throwable) { }
+                        }
+                        if (!isPlaying) start()
+                    } else release()
                 }
                 setOnCompletionListener {
                     release()
@@ -167,10 +176,10 @@ object SpeechReader {
                         player = null
                         val nextIdx = index + 1
                         if (nextIdx >= queue.size) {
-                            playAudioItem(app, queue, nextIdx, request)
+                            playAudioItem(app, queue, nextIdx, request, speed)
                         } else {
                             val gapMs = if (queue[index] == queue[nextIdx]) 380L else 220L
-                            main.postDelayed({ playAudioItem(app, queue, nextIdx, request) }, gapMs)
+                            main.postDelayed({ playAudioItem(app, queue, nextIdx, request, speed) }, gapMs)
                         }
                     }
                 }
@@ -301,9 +310,9 @@ object SpeechReader {
         }
     }
 
-    private fun systemRead(context: Context, text: String, language: String, request: Int, mode: String = "system") {
+    private fun systemRead(context: Context, text: String, language: String, request: Int, mode: String = "system", speed: Float = 1.0f) {
         cachedContext = context.applicationContext
-        val speak = { if (request == generation) speakSystem(context, text, language, request, mode) }
+        val speak = { if (request == generation) speakSystem(context, text, language, request, mode, speed) }
         if (ready) speak()
         else {
             pending = speak
@@ -320,7 +329,7 @@ object SpeechReader {
         }
     }
 
-    private fun speakSystem(context: Context, text: String, language: String, request: Int, mode: String) {
+    private fun speakSystem(context: Context, text: String, language: String, request: Int, mode: String, speed: Float = 1.0f) {
         val engine = system
         if (engine == null) {
             notify(false, mode, "engine-unavailable", language, "", false, "系统语音不可用，无法朗读")
@@ -340,6 +349,7 @@ object SpeechReader {
             return
         }
         try { engine.setAudioAttributes(attributes) } catch (_: Exception) { }
+        try { engine.setSpeechRate(speed.coerceIn(0.6f, 1.5f)) } catch (_: Exception) { }
         currentText = text; currentLanguage = plan.language; retriedDefault = plan.degraded
         val parts = text.chunked(minOf(3000, TextToSpeech.getMaxSpeechInputLength()))
         lastUtteranceId = "sotv-$request-${parts.size - 1}"

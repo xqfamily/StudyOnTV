@@ -82,10 +82,11 @@ class CoreBridgeProvider : ContentProvider() {
                         )
                     } catch (_: Throwable) { }
                 }
+                val speed = extras?.getFloat("speed", 1.0f) ?: 1.0f
                 when (arg) {
-                    "read" -> SpeechReader.read(ctx, extras?.getString("text").orEmpty(), "", notice)
-                    "readLang" -> SpeechReader.read(ctx, extras?.getString("text").orEmpty(), extras?.getString("lang").orEmpty(), notice)
-                    "play" -> SpeechReader.playAudio(ctx, extras?.getString("url").orEmpty(), notice)
+                    "read" -> SpeechReader.read(ctx, extras?.getString("text").orEmpty(), "", notice, speed)
+                    "readLang" -> SpeechReader.read(ctx, extras?.getString("text").orEmpty(), extras?.getString("lang").orEmpty(), notice, speed)
+                    "play" -> SpeechReader.playAudio(ctx, extras?.getString("url").orEmpty(), notice, speed)
                     "stop" -> SpeechReader.stop()
                     "status" -> out.putString("result", SpeechReader.status().toString())
                 }

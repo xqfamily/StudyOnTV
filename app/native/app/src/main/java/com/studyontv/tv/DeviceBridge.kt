@@ -160,6 +160,12 @@ open class DeviceBridge(protected val activity: Activity, private val connection
     }
 
     @JavascriptInterface
+    fun readInLanguageWithSpeed(text: String, language: String, speed: Float) {
+        if (CoreBridge.isCoreProcess(activity)) SpeechReader.read(activity, text, language, ::speechNotice, speed)
+        else CoreBridge.speech(activity, "readLang", text = text, lang = language, speed = speed)
+    }
+
+    @JavascriptInterface
     fun stopReading() {
         if (CoreBridge.isCoreProcess(activity)) SpeechReader.stop()
         else CoreBridge.speech(activity, "stop")
@@ -169,6 +175,12 @@ open class DeviceBridge(protected val activity: Activity, private val connection
     fun playAudio(url: String) {
         if (CoreBridge.isCoreProcess(activity)) SpeechReader.playAudio(activity, url, ::speechNotice)
         else CoreBridge.speech(activity, "play", url = url)
+    }
+
+    @JavascriptInterface
+    fun playAudioWithSpeed(url: String, speed: Float) {
+        if (CoreBridge.isCoreProcess(activity)) SpeechReader.playAudio(activity, url, ::speechNotice, speed)
+        else CoreBridge.speech(activity, "play", url = url, speed = speed)
     }
 
     /** 最近一次朗读 / 音频播放的结果；失败时 reason/message/degraded 有值（#87 不再静默） */
