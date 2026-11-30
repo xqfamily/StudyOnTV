@@ -17,6 +17,7 @@
     stepIndex: 0,
     startedAt: 0,
     autoTimer: 0,
+    fingerTimer: 0,
     eyeTimer: 0,
     toastTimer: 0,
     dictIndex: 0,
@@ -67,6 +68,7 @@
 
   function clearTimers() {
     window.clearTimeout(st.autoTimer);
+    window.clearInterval(st.fingerTimer);
     window.clearTimeout(st.eyeTimer);
     window.clearInterval(st.dictTimer);
     window.clearInterval(st.pairTimer);
@@ -180,13 +182,124 @@
       '</svg>';
   }
 
+  function renderStorySectionTokens(sec) {
+    var raw = (sec && sec.text) || '';
+    var mask = (sec && sec.knownMask) || [];
+    var charIdx = 0;
+    var parts = [];
+    var re = /\[\[ruby:([^|\]]+)\|([^\]]+)\]\]/g;
+    var lastIndex = 0;
+    var m;
+    while ((m = re.exec(raw)) !== null) {
+      if (m.index > lastIndex) {
+        var gap = raw.slice(lastIndex, m.index);
+        for (var g = 0; g < gap.length; g++) {
+          var chGap = gap.charAt(g);
+          if (chGap !== ' ') parts.push('<span class="story-punc">' + esc(chGap) + '</span>');
+        }
+      }
+      var py = m[1], ch = m[2];
+      var hidePy = (st.pinyinLevel === 2) || (st.pinyinLevel === 1 && mask[charIdx] === true);
+      var pyHtml = (window.SOTV_KID && window.SOTV_KID.renderRichHtml) ? window.SOTV_KID.renderRichHtml('[[py:' + py + ']]') : esc(py);
+      var pyCls = 'sotv-ruby-py' + (hidePy ? ' py-hidden' : '');
+      parts.push(
+        '<span class="story-char" data-cidx="' + charIdx + '">' +
+          '<span class="' + pyCls + '">' + pyHtml + '</span>' +
+          '<span class="sotv-ruby-hz sotv-tian">' + esc(ch) + '</span>' +
+        '</span>'
+      );
+      charIdx++;
+      lastIndex = re.lastIndex;
+    }
+    if (lastIndex < raw.length) {
+      var tail = raw.slice(lastIndex);
+      for (var t = 0; t < tail.length; t++) {
+        var chTail = tail.charAt(t);
+        if (chTail !== ' ') parts.push('<span class="story-punc">' + esc(chTail) + '</span>');
+      }
+    }
+    return parts.join('');
+  }
+
+  function startStoryFingerRead(sec) {
+    window.clearInterval(st.fingerTimer);
+    if (!sec) return;
+    var nodes = document.querySelectorAll('#lessonContainer .story-char');
+    if (!nodes || !nodes.length) return;
+    var timings = sec.timings || [];
+    var totalDur = (+sec.durationMs) || Math.max(2000, nodes.length * 290);
+    var startAt = Date.now();
+
+    function applyHighlight(activeIdx) {
+      for (var i = 0; i < nodes.length; i++) {
+        var cls = 'story-char';
+        if (i < activeIdx) cls += ' is-done';
+        else if (i === activeIdx) cls += ' is-active';
+        if (nodes[i].className !== cls) nodes[i].className = cls;
+      }
+    }
+    applyHighlight(0);
+
+    st.fingerTimer = window.setInterval(function () {
+      if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'story') {
+        window.clearInterval(st.fingerTimer);
+        return;
+      }
+      var elapsed = Date.now() - startAt;
+      var hit = -1;
+      if (timings.length === nodes.length) {
+        for (var i = 0; i < timings.length; i++) {
+          if (elapsed >= timings[i][0] && elapsed <= timings[i][1]) { hit = i; break; }
+          if (elapsed > timings[i][1]) hit = i;
+        }
+      } else {
+        hit = Math.min(nodes.length - 1, Math.floor((elapsed / totalDur) * nodes.length));
+      }
+      if (hit >= 0) applyHighlight(hit);
+      if (elapsed >= totalDur + 300) {
+        for (var k = 0; k < nodes.length; k++) nodes[k].className = 'story-char is-done';
+        window.clearInterval(st.fingerTimer);
+      }
+    }, 60);
+  }
+
   function renderLesson() {
     var box = $('lessonContainer');
     var lsn = st.lesson;
     if (!box || !lsn) return;
-    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解' }[lsn.mode] || '教学板';
+    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本' }[lsn.mode] || '教学板';
     var pyLabels = ['全注音', '仅生字', '无注音'];
     var reciteLabels = ['1.全文+拼音', '2.去拼音', '3.隐后半句', '4.留首字', '5.只留标题'];
+
+    var secs = lsn.sections || [];
+    var secsLen = secs.length;
+
+    if (lsn.mode === 'story') {
+      var curSec = secs[st.activeLine] || secs[0] || { text: '', plain: '', scene: 'forest' };
+      var svgHtml = window.SOTV_STORY_SCENES ? window.SOTV_STORY_SCENES.render(curSec.scene, curSec.customSvg) : '';
+      var dots = [];
+      for (var sd = 0; sd < secsLen; sd++) {
+        var dCls = sd < st.activeLine ? 'story-dot done' : (sd === st.activeLine ? 'story-dot active' : 'story-dot');
+        dots.push('<span class="' + dCls + '"></span>');
+      }
+      box.innerHTML =
+        '<div class="lesson-head">' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">📚 指读绘本</span>' +
+          (curSec.focusWord ? '<span class="lesson-pill">重点词：' + esc(curSec.focusWord) + '</span>' : '') + '</div>' +
+          '<div class="lesson-pills"><span class="lesson-pill">拼音：' + pyLabels[st.pinyinLevel] + '</span></div>' +
+        '</div>' +
+        '<h1 class="lesson-title" style="font-size:32px;margin-bottom:6px;">' + esc(lsn.title || '') + '</h1>' +
+        '<div class="story-stage-wrap">' +
+          '<div class="story-svg-box">' + svgHtml + '</div>' +
+          '<div class="story-text-card">' + renderStorySectionTokens(curSec) + '</div>' +
+          '<div class="story-progress-dots">' + dots.join('') + '</div>' +
+        '</div>' +
+        '<div class="lesson-foot">' +
+          '<div class="hint"><span class="kbd">OK</span><span class="hint-text">重读本幕</span><span class="kbd">←→</span><span class="hint-text">上一幕·下一幕</span><span class="kbd">菜单</span><span class="hint-text">拼音档位</span><span class="kbd">返回</span><span class="hint-text">退出</span></div>' +
+          '<div class="lesson-pill">第 ' + (st.activeLine + 1) + ' / ' + Math.max(1, secsLen) + ' 幕</div>' +
+        '</div>';
+      return;
+    }
 
     var mainHtml = '';
     if (lsn.mode === 'math' && lsn.steps && lsn.steps.length) {
@@ -254,6 +367,7 @@
     var sec = secs[st.activeLine];
     if (!sec) return;
     playLessonAudio(sec.audio || lsn.fullAudio, sec.plain);
+    if (lsn.mode === 'story') startStoryFingerRead(sec);
   }
 
   function scheduleAutoAdvance() {
@@ -262,8 +376,9 @@
     var secs = st.lesson.sections || [];
     if (st.activeLine >= secs.length) return;
     speakActiveLine();
-    var textLen = (secs[st.activeLine].plain || '').length;
-    var waitMs = Math.max(3500, Math.min(9000, textLen * 450 + 1800));
+    var sec = secs[st.activeLine] || {};
+    var textLen = (sec.plain || '').length;
+    var waitMs = sec.durationMs ? (sec.durationMs + 1600) : Math.max(3500, Math.min(9500, textLen * 420 + 1800));
     st.autoTimer = window.setTimeout(function () {
       if (st.mode !== 'lesson' || st.runMode !== 'auto') return;
       if (st.activeLine + 1 < secs.length) {
@@ -271,7 +386,7 @@
         renderLesson();
         scheduleAutoAdvance();
       } else {
-        showCloudToast('范读完成！请自己试着读一遍哦', 'flower');
+        showCloudToast(st.lesson.mode === 'story' ? (st.lesson.note || '故事听完啦，你真棒！') : '范读完成！请自己试着读一遍哦', 'flower');
       }
     }, waitMs);
   }
@@ -541,11 +656,19 @@
       renderLesson(); return true;
     }
     if (action === 'left') {
+      if (st.lesson.mode === 'story') {
+        if (st.activeLine > 0) { st.activeLine--; renderLesson(); if (st.runMode === 'auto') scheduleAutoAdvance(); else speakActiveLine(); }
+        return true;
+      }
       if (st.viewTab === 2 && st.reciteLevel > 0) st.reciteLevel--;
       else st.viewTab = (st.viewTab + 2) % 3;
       renderLesson(); return true;
     }
     if (action === 'right') {
+      if (st.lesson.mode === 'story') {
+        if (st.activeLine + 1 < secs.length) { st.activeLine++; renderLesson(); if (st.runMode === 'auto') scheduleAutoAdvance(); else speakActiveLine(); }
+        return true;
+      }
       if (st.viewTab === 2 && st.reciteLevel < 4) st.reciteLevel++;
       else st.viewTab = (st.viewTab + 1) % 3;
       renderLesson(); return true;
