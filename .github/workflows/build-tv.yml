@@ -35,20 +35,24 @@ jobs:
           gradle-version: '8.13'
 
       - name: Configure Release Signing
-        if: ${{ secrets.KEYSTORE_B64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/app/native/release.jks"
-          cat <<EOF > "$GITHUB_WORKSPACE/app/native/local.properties"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/app/native/release.jks"
+            cat <<EOF > "$GITHUB_WORKSPACE/app/native/local.properties"
           KEYSTORE_PATH=$GITHUB_WORKSPACE/app/native/release.jks
           KEYSTORE_PASS=$KEYSTORE_PASS
           KEY_ALIAS=$KEY_ALIAS
           KEY_PASS=$KEY_PASS
           EOF
+            echo "Release signing configured."
+          else
+            echo "KEYSTORE_B64 secret not set; release APK will be unsigned."
+          fi
 
       - name: Build TV Debug & Release APKs
         working-directory: app/native
