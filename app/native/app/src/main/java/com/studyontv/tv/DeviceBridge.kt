@@ -161,7 +161,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
 
     @JavascriptInterface
     fun readInLanguageWithSpeed(text: String, language: String, speed: Float) {
-        if (CoreBridge.isCoreProcess(activity)) SpeechReader.read(activity, text, language, ::speechNotice, speed)
+        if (CoreBridge.isCoreProcess(activity)) SpeechReader.readWithSpeed(activity, text, language, speed, ::speechNotice)
         else CoreBridge.speech(activity, "readLang", text = text, lang = language, speed = speed)
     }
 
@@ -179,7 +179,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
 
     @JavascriptInterface
     fun playAudioWithSpeed(url: String, speed: Float) {
-        if (CoreBridge.isCoreProcess(activity)) SpeechReader.playAudio(activity, url, ::speechNotice, speed)
+        if (CoreBridge.isCoreProcess(activity)) SpeechReader.playAudioWithSpeed(activity, url, speed, ::speechNotice)
         else CoreBridge.speech(activity, "play", url = url, speed = speed)
     }
 

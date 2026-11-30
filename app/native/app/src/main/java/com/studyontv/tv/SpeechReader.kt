@@ -103,7 +103,11 @@ object SpeechReader {
      * 朗读。`language` 是题目语言；引擎不支持时先回落设备默认语言，再不行回报失败。
      * `notice` 由桥传入，失败时回调（网页里有 window.SOTV_SPEECH_NOTICE 就能显示提示）。
      */
-    fun read(context: Context, text: String, language: String = "", notice: ((JSONObject) -> Unit)? = null, speed: Float = 1.0f) {
+    fun read(context: Context, text: String, language: String = "", notice: ((JSONObject) -> Unit)? = null) {
+        readWithSpeed(context, text, language, 1.0f, notice)
+    }
+
+    fun readWithSpeed(context: Context, text: String, language: String = "", speed: Float = 1.0f, notice: ((JSONObject) -> Unit)? = null) {
         if (text.isBlank()) return
         val app = context.applicationContext
         val safeSpeed = speed.coerceIn(0.6f, 1.5f)
@@ -132,7 +136,11 @@ object SpeechReader {
     }
 
     /** 题目音频（支持用 `|` 分隔多个 URL 顺序播报，如“题干语音|读音发音”）。 */
-    fun playAudio(context: Context, url: String, notice: ((JSONObject) -> Unit)? = null, speed: Float = 1.0f) {
+    fun playAudio(context: Context, url: String, notice: ((JSONObject) -> Unit)? = null) {
+        playAudioWithSpeed(context, url, 1.0f, notice)
+    }
+
+    fun playAudioWithSpeed(context: Context, url: String, speed: Float = 1.0f, notice: ((JSONObject) -> Unit)? = null) {
         val app = context.applicationContext
         val safeSpeed = speed.coerceIn(0.6f, 1.5f)
         val queue = url.split('|').map { it.trim() }.filter { it.isNotEmpty() }
