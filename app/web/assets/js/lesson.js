@@ -140,7 +140,7 @@
         if (recite === 2 && charCount >= 2) hideChar = true;
         if (recite === 3 && charCount >= 1) hideChar = true;
       }
-      var pyHtml = window.SOTV_KID ? window.SOTV_KID.renderText('[[py:' + py + ']]') : esc(py);
+      var pyHtml = (window.SOTV_KID && window.SOTV_KID.renderRichHtml) ? window.SOTV_KID.renderRichHtml('[[py:' + py + ']]') : esc(py);
       var pyCls = 'sotv-ruby-py' + (hidePy ? ' py-hidden' : '');
       var hzCls = 'sotv-ruby-hz sotv-tian' + (hideChar ? ' lesson-char-hidden' : '');
       var hzText = hideChar ? '？' : esc(ch);
@@ -309,7 +309,7 @@
     if (st.dictPhase === 'check') {
       var cards = [];
       for (var i = 0; i < secs.length; i++) {
-        cards.push('<div class="dict-word-card">' + (window.SOTV_KID ? window.SOTV_KID.renderText(secs[i].text) : esc(secs[i].plain)) + '</div>');
+        cards.push('<div class="dict-word-card">' + ((window.SOTV_KID && window.SOTV_KID.renderRichHtml) ? window.SOTV_KID.renderRichHtml(secs[i].text) : esc(secs[i].plain)) + '</div>');
       }
       box.innerHTML =
         '<div class="lesson-head"><div class="lesson-pills"><span class="lesson-pill accent">听写核对 · 共 ' + secs.length + ' 词</span></div></div>' +
@@ -434,10 +434,11 @@
     else $('qText').textContent = item.q || '';
     $('qMedia').innerHTML = '';
     $('qFeedback').className = 'feedback';
+    $('qOptions').className = 'options';
     var opts = item.a || [];
     var html = [];
     for (var i = 0; i < opts.length; i++) {
-      var txt = window.SOTV_KID ? window.SOTV_KID.renderText(opts[i]) : esc(opts[i]);
+      var txt = (window.SOTV_KID && window.SOTV_KID.renderRichHtml) ? window.SOTV_KID.renderRichHtml(opts[i]) : esc(opts[i]);
       html.push('<button class="option focusable" data-pq-opt="' + i + '"><span class="letter">' + String.fromCharCode(65 + i) + '</span><span class="opt-text">' + txt + '</span></button>');
     }
     $('qOptions').innerHTML = html.join('');
@@ -466,7 +467,7 @@
     var statusEl = $('cloudPairStatus'), digitsEl = $('cloudPairCodeBox');
     apiReq('GET', '/api/pair/state', null, function (err, info) {
       var curOrigin = (info && info.origin) || '';
-      var origin = curOrigin || window.prompt('请输入服务端地址（如 https://tv.example.com）：', 'http://192.168.50.5:8006') || '';
+      var origin = curOrigin || window.prompt('请输入服务端地址（如 https://tv.icodebug.cn）：', 'https://tv.icodebug.cn') || '';
       if (!origin) return;
       if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '正在向云端申请 6 位配对码…'; }
       apiReq('POST', '/api/pair/start', { origin: origin }, function (e2, data) {
@@ -503,6 +504,10 @@
   function handleKey(action) {
     if (st.mode === 'push-quiz') {
       if (action === 'back') { exitToNormal(); return true; }
+      if (action === 'ok') {
+        var focused = document.querySelector('#qOptions .focused') || document.querySelector('#qOptions [data-pq-opt]');
+        if (focused && focused.click) { focused.click(); return true; }
+      }
       return false;
     }
     if (st.mode === 'dictation') {
@@ -565,8 +570,17 @@
     return false;
   }
 
+  var lastCloudSeq = 0;
+  var cloudSeqInited = false;
+  var cloudPollBusy = false;
+
   function handleCloudEvent(action, payload) {
     payload = payload || {};
+    var seq = +payload._seq || 0;
+    if (seq > 0) {
+      if (seq <= lastCloudSeq) return;
+      lastCloudSeq = seq;
+    }
     if (action === 'toast' && payload.text) {
       showCloudToast(payload.text, payload.badge || 'flower');
       return;
@@ -586,6 +600,32 @@
       else if (act === 'close') exitToNormal();
     }
   }
+
+  function pollCloudEvents() {
+    if (cloudPollBusy) return;
+    cloudPollBusy = true;
+    var sinceParam = cloudSeqInited ? lastCloudSeq : 0;
+    apiReq('GET', '/api/cloud/events?since=' + sinceParam, null, function (err, data) {
+      cloudPollBusy = false;
+      if (err || !data) return;
+      var latest = +data.seq || 0;
+      if (!cloudSeqInited) {
+        cloudSeqInited = true;
+        if (latest > lastCloudSeq) lastCloudSeq = latest;
+        return;
+      }
+      var list = data.events || [];
+      for (var i = 0; i < list.length; i++) {
+        var ev = list[i];
+        var p = ev.payload || {};
+        p._seq = ev.seq;
+        handleCloudEvent(ev.action, p);
+      }
+      if (latest > lastCloudSeq) lastCloudSeq = latest;
+    });
+  }
+  window.setInterval(pollCloudEvents, 1200);
+  window.setTimeout(pollCloudEvents, 400);
 
   window.SOTV_LESSON = {
     openLesson: openLesson,

@@ -479,6 +479,11 @@ class LanServer(
                 val data = LessonStore.current(context)
                 return json(out, 200, data)
             }
+            path == "/api/cloud/events" && method == "GET" -> {
+                if (!deviceAccess) return json(out, 403, err("device_only"))
+                val since = q["since"]?.toLongOrNull() ?: 0L
+                return json(out, 200, LessonStore.cloudEventsSince(since))
+            }
             path == "/api/lesson/exit" && method == "POST" -> {
                 if (!deviceAccess) return json(out, 403, err("device_only"))
                 val payload = try { JSONObject(body) } catch (_: Exception) { JSONObject() }

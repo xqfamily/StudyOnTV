@@ -133,11 +133,18 @@ class OnboardingActivity : Activity() {
         val root: View = if (wide) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(64), dp(24), dp(64), dp(24))
-                val left = LinearLayout(this@OnboardingActivity).apply { orientation = LinearLayout.VERTICAL; addView(intro); addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(28) }) }
-                addView(left, LinearLayout.LayoutParams(0, -2, 0.42f))
+                setPadding(dp(48), dp(20), dp(48), dp(20))
+                val left = LinearLayout(this@OnboardingActivity).apply { orientation = LinearLayout.VERTICAL; addView(intro); addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) }) }
+                val leftScroll = ScrollView(this@OnboardingActivity).apply {
+                    isVerticalScrollBarEnabled = false; isFillViewport = true; clipToPadding = false
+                    addView(LinearLayout(this@OnboardingActivity).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+                        addView(left, LinearLayout.LayoutParams(-1, -2))
+                    }, LinearLayout.LayoutParams(-1, -2))
+                }
+                addView(leftScroll, LinearLayout.LayoutParams(0, -1, 0.44f))
                 addView(ScrollView(this@OnboardingActivity).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(12), dp(12), dp(12), dp(12)); addView(list) },
-                    LinearLayout.LayoutParams(0, -2, 0.58f).apply { leftMargin = dp(48) })
+                    LinearLayout.LayoutParams(0, -1, 0.56f).apply { leftMargin = dp(36) })
             }
         } else {
             ScrollView(this).apply {

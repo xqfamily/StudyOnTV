@@ -49,6 +49,10 @@ object NasRelay {
     }
 
     private fun pushAsync(appContext: Context, force: Boolean) {
+        if (Prefs.isCloudPaired(appContext)) {
+            CloudTunnelClient.pushSnapshotSoon(appContext)
+            return
+        }
         if (inFlight) return
         val now = SystemClock.elapsedRealtime()
         if (!force && lastPushAt > 0 && now - lastPushAt < HEARTBEAT_INTERVAL_MS) return

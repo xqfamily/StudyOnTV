@@ -229,6 +229,7 @@
 
   window.SOTV_KID = {
     hasRichTokens: hasRichTokens,
+    renderRichHtml: renderRichHtml,
     renderText: renderText,
     stripTokenText: stripTokenText,
     isKidCardOptions: isKidCardOptions,

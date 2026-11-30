@@ -439,11 +439,22 @@ object CloudTunnelClient : TunnelListener {
     }
 
     private fun sendLocalBroadcast(app: Context, action: String, payload: JSONObject) {
+        val shortAction = when (action) {
+            ACTION_TOAST -> "toast"
+            ACTION_LESSON_CTRL -> "lesson_ctrl"
+            ACTION_LESSON_UPDATED -> "lesson_updated"
+            else -> ""
+        }
+        val wrapped = try { JSONObject(payload.toString()) } catch (_: Throwable) { JSONObject() }
+        if (shortAction.isNotEmpty()) {
+            val seq = LessonStore.pushCloudEvent(shortAction, wrapped)
+            wrapped.put("_seq", seq)
+        }
         try {
             app.sendBroadcast(
                 Intent(action)
                     .setPackage(app.packageName)
-                    .putExtra(CoreBridge.EXTRA_PAYLOAD, payload.toString())
+                    .putExtra(CoreBridge.EXTRA_PAYLOAD, wrapped.toString())
             )
         } catch (_: Throwable) { }
     }

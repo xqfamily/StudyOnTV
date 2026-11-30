@@ -21,6 +21,33 @@ object LessonStore {
     @Volatile private var queuedLesson: JSONObject? = null
     @Volatile private var queuedQuiz: JSONObject? = null
     @Volatile private var activePushQuiz: JSONObject? = null
+    private var eventSeq: Long = 0L
+    private val cloudEvents = ArrayList<JSONObject>()
+
+    @Synchronized
+    fun pushCloudEvent(action: String, payload: JSONObject): Long {
+        eventSeq++
+        val item = JSONObject()
+            .put("seq", eventSeq)
+            .put("action", action)
+            .put("payload", JSONObject(payload.toString()))
+            .put("ts", System.currentTimeMillis())
+        cloudEvents.add(item)
+        while (cloudEvents.size > 20) cloudEvents.removeAt(0)
+        return eventSeq
+    }
+
+    @Synchronized
+    fun cloudEventsSince(sinceSeq: Long): JSONObject {
+        val now = System.currentTimeMillis()
+        val arr = JSONArray()
+        for (ev in cloudEvents) {
+            if (ev.optLong("seq", 0L) > sinceSeq && now - ev.optLong("ts", 0L) <= 60_000L) {
+                arr.put(ev)
+            }
+        }
+        return JSONObject().put("seq", eventSeq).put("events", arr)
+    }
 
     private fun lessonFile(context: Context): File = File(context.filesDir, FILE_NAME)
     fun audioDir(context: Context): File = File(context.cacheDir, AUDIO_DIR).apply { mkdirs() }

@@ -19,6 +19,7 @@ class ParentActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DeviceRuntime.ensure(this)
+        if (DeviceBridge.isTv(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         if (AdminAuth.configured(this) && AdminAuth.recentlyVerified()) { verified = true; connection() }
         else form(!AdminAuth.configured(this))
     }
