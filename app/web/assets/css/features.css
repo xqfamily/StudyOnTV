@@ -464,6 +464,15 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 .svg-drive { -webkit-animation: sotvDrive 4.6s ease-in-out infinite; animation: sotvDrive 4.6s ease-in-out infinite; }
 .svg-pulse { -webkit-animation: sotvPulse 2.8s ease-in-out infinite; animation: sotvPulse 2.8s ease-in-out infinite; }
 
+/* 通用 AI 安全自由画布舞台 */
+.html-canvas-stage {
+  width: 100%; max-width: 1120px; -webkit-flex: 1; flex: 1; margin: 4px auto 8px;
+  padding: 16px 20px; border-radius: 20px; box-sizing: border-box;
+  background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(56, 189, 248, 0.35);
+  color: #f8fafc; overflow-y: auto; max-height: calc(100vh - 220px);
+}
+.html-canvas-stage svg { max-width: 100%; height: auto; }
+
 /* 440dpi 手机横屏等较窄逻辑视口紧凑适配 */
 @media (max-width: 960px) {
   .lesson-line-card .sotv-ruby-hz { font-size: 34px; }
@@ -498,5 +507,6 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .story-progress-dots { margin-top: 6px; }
   .story-end-bar { margin-top: 6px; }
   .story-end-btn { padding: 6px 14px; font-size: 14px; }
+  .html-canvas-stage { padding: 10px 12px; border-radius: 14px; max-height: calc(100vh - 150px); }
   .lesson-foot { padding-top: 6px; }
 }

@@ -608,10 +608,14 @@ class LanServer(
 
 
     
-    /** gzip 后的静态文件缓存（资源随 APK 固定不变，压缩一次即可） */
+    /** gzip 后的静态文件缓存（热更新切换版本时会清空重建） */
     private val gzipCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
     // 包含安装时间：同版本号的重新安装 / 调试构建也会让浏览器拿到新页面
-    private val etag = "\"" + BuildConfig.VERSION_CODE + "-" + (try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }) + "\""
+    private val baseEtag = BuildConfig.VERSION_CODE.toString() + "-" + (try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L })
+
+    fun invalidateStaticCache() {
+        gzipCache.clear()
+    }
 
     private fun serveStatic(path: String, out: OutputStream, gzip: Boolean, ifNoneMatch: String?, headOnly: Boolean = false) {
         val (assetPath, contentType) = when {
@@ -627,20 +631,23 @@ class LanServer(
             else -> "web/index.html" to "text/html; charset=utf-8"
         }
         if (assetPath.contains("..")) return reply(out, 404, "text/plain; charset=utf-8", "404".toByteArray())
-        // 带哈希的打包文件和字体可以长期缓存；页面本身每次校验（ETag = 版本号，升级后自动失效）
+        val webVer = WebBundleUpdater.activeVersion(context).ifEmpty { "builtin" }
+        val etag = "\"$baseEtag-$webVer\""
+        // 带哈希的打包文件和字体可以长期缓存；页面本身每次校验（ETag 包含热更新版本号，热更后自动失效）
         val hashed = Regex("-[A-Za-z0-9_-]{8}\\.(js|css)$").containsMatchIn(assetPath) || assetPath.contains("/vendor/")
         val cache = if (hashed) "public, max-age=31536000, immutable" else "no-cache"
         if (ifNoneMatch == etag) return reply(out, 304, null, null, mapOf("ETag" to etag, "Cache-Control" to cache))
         try {
             val compressible = contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("json") || contentType.contains("svg")
             val extra = mutableMapOf("ETag" to etag, "Cache-Control" to cache)
+            val cacheKey = "$webVer:$assetPath"
             val bytes = if (gzip && compressible) {
                 extra["Content-Encoding"] = "gzip"; extra["Vary"] = "Accept-Encoding"
-                gzipCache.getOrPut(assetPath) {
-                    val raw = assets.open(assetPath).use { it.readBytes() }
+                gzipCache.getOrPut(cacheKey) {
+                    val raw = WebBundleUpdater.readFileBytes(context, assetPath) ?: assets.open(assetPath).use { it.readBytes() }
                     ByteArrayOutputStream().also { buf -> java.util.zip.GZIPOutputStream(buf).use { it.write(raw) } }.toByteArray()
                 }
-            } else assets.open(assetPath).use { it.readBytes() }
+            } else WebBundleUpdater.readFileBytes(context, assetPath) ?: assets.open(assetPath).use { it.readBytes() }
             reply(out, 200, contentType, if (headOnly) null else bytes, extra)
         } catch (e: Exception) {
             reply(out, 404, "text/plain; charset=utf-8", "404".toByteArray())

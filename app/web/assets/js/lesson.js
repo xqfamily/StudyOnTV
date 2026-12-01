@@ -320,16 +320,53 @@
     }
   }
 
+  function sanitizeCanvasHtml(raw) {
+    var s = String(raw || '');
+    s = s.replace(/<\s*(script|iframe|object|embed|form|meta|link|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+    s = s.replace(/<\s*(script|iframe|object|embed|form|input|meta|link|base)[^>]*\/?\s*>/gi, '');
+    s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    s = s.replace(/(?:javascript|vbscript)\s*:/gi, '');
+    return s;
+  }
+
   function renderLesson() {
     var box = $('lessonContainer');
     var lsn = st.lesson;
     if (!box || !lsn) return;
-    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本' }[lsn.mode] || '教学板';
+    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本', html: 'AI 知识画布' }[lsn.mode] || '教学板';
     var pyLabels = ['全注音', '仅生字', '无注音'];
     var reciteLabels = ['1.全文+拼音', '2.去拼音', '3.隐后半句', '4.留首字', '5.只留标题'];
 
     var secs = lsn.sections || [];
     var secsLen = secs.length;
+
+    if (lsn.mode === 'html') {
+      var hasCanvasQuiz = !!(lsn.quiz && lsn.quiz.length);
+      var canvasSafe = sanitizeCanvasHtml(lsn.html || '');
+      var quizBtnHtml = hasCanvasQuiz
+        ? '<button type="button" class="story-end-btn primary" id="btnCanvasQuiz">🎯 按 → 进入随堂小问答（' + lsn.quiz.length + ' 题）</button>'
+        : '';
+      box.innerHTML =
+        '<div class="lesson-head">' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">🎨 AI 知识画布</span>' +
+          (lsn.subtitle ? '<span class="lesson-pill">' + esc(lsn.subtitle) + '</span>' : '') + '</div>' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">语速：' + speedLabel(st.readSpeed) + '</span></div>' +
+        '</div>' +
+        '<h1 class="lesson-title story-title">' + esc(lsn.title || '') + '</h1>' +
+        '<div class="html-canvas-stage" id="htmlCanvasStage">' + canvasSafe + '</div>' +
+        (quizBtnHtml ? '<div class="story-end-bar">' + quizBtnHtml + '</div>' : '') +
+        '<div class="lesson-foot">' +
+          '<div class="hint"><span class="kbd">OK</span><span class="hint-text">重听讲解</span><span class="kbd">↑↓</span><span class="hint-text">上下滚动</span>' +
+          (hasCanvasQuiz ? '<span class="kbd">→</span><span class="hint-text">随堂问答</span>' : '') +
+          '<span class="kbd">返回</span><span class="hint-text">退出</span></div>' +
+          '<div class="lesson-pill">AI 自由画布</div>' +
+        '</div>';
+      if (hasCanvasQuiz) {
+        var cbq = $('btnCanvasQuiz');
+        if (cbq) cbq.onclick = function () { startInlineStoryQuiz(); };
+      }
+      return;
+    }
 
     if (lsn.mode === 'story') {
       var curSec = secs[st.activeLine] || secs[0] || { text: '', plain: '', scene: 'forest' };
@@ -740,6 +777,14 @@
     var steps = st.lesson.steps || [];
 
     if (action === 'back') { exitToNormal(); return true; }
+    if (st.lesson.mode === 'html') {
+      var stg = $('htmlCanvasStage');
+      if (action === 'up') { if (stg) stg.scrollTop = Math.max(0, stg.scrollTop - 150); return true; }
+      if (action === 'down') { if (stg) stg.scrollTop = stg.scrollTop + 150; return true; }
+      if (action === 'right') { if (startInlineStoryQuiz()) return true; return true; }
+      if (action === 'ok') { speakActiveLine(); return true; }
+      return true;
+    }
     if (action === 'up') {
       if (st.lesson.mode === 'story') { cycleReadSpeed(); return true; }
       if (st.lesson.mode === 'math') { if (st.stepIndex > 0) st.stepIndex--; }
@@ -833,6 +878,16 @@
     if (action === 'lesson_updated') {
       if (payload.page === 'dictation') openDictation();
       else if (payload.page === 'lesson') openLesson();
+      return;
+    }
+    if (action === 'web_updated') {
+      var inQuiz = (st.mode === 'push-quiz') || (document.body && document.body.className === 'on-quiz');
+      if (inQuiz) {
+        showCloudToast('界面已热更新，下次打开自动生效', 'flower');
+      } else {
+        showCloudToast(payload.rollback ? '已恢复内置界面，正在刷新…' : ('界面已热更新 (' + (payload.version || '新版') + ')，正在刷新…'), 'flower');
+        window.setTimeout(function () { window.location.reload(); }, 600);
+      }
       return;
     }
     if (action === 'lesson_ctrl') {

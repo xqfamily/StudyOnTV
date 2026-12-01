@@ -169,10 +169,11 @@ object CloudTunnelClient : TunnelListener {
             "hello",
             JSONObject()
                 .put("appVersion", BuildConfig.VERSION_NAME)
+                .put("webVersion", WebBundleUpdater.activeVersion(app))
                 .put("protocol", 1)
                 .put("deviceName", Prefs.deviceName(app))
                 .put("channel", transportName)
-                .put("caps", JSONArray(listOf("lesson", "quiz", "toast", "lesson_ctrl", "dictation", "tunnel_http")))
+                .put("caps", JSONArray(listOf("lesson", "quiz", "toast", "lesson_ctrl", "dictation", "tunnel_http", "web_ota", "html_canvas")))
                 .put("activeChild", try { DeviceRuntime.store.activeChild() } catch (_: Throwable) { "" })
                 .put("permissions", permissionSnapshot(app))
         )
@@ -201,6 +202,19 @@ object CloudTunnelClient : TunnelListener {
             val wsPath = body.optString("wsPath", "/ziyin/tv/ws?deviceId=${Prefs.ensureDeviceId(app)}")
             if (wsSupported && transportName == "poll" && probeWs == null && primary?.name != "ws") {
                 maybeProbeWs(app, wsPath)
+            }
+            val wb = body.optJSONObject("webBundle")
+            if (wb != null && wb.optBoolean("available", false)) {
+                val hinted = wb.optString("version", "")
+                if (hinted.isNotEmpty() && hinted != WebBundleUpdater.activeVersion(app)) {
+                    worker.execute {
+                        val res = WebBundleUpdater.checkAndUpdate(app, force = false, hintedVersion = hinted)
+                        if (res.updated) {
+                            send(envelope("hello", JSONObject().put("webVersion", res.version)))
+                            pushSnapshot(app, force = true)
+                        }
+                    }
+                }
             }
             return
         }
@@ -413,6 +427,24 @@ object CloudTunnelClient : TunnelListener {
                             .putExtra("reason", "manual")
                     )
                 }
+                "update_web" -> {
+                    worker.execute {
+                        val res = WebBundleUpdater.checkAndUpdate(app, force = true)
+                        send(envelope("hello", JSONObject().put("webVersion", res.version)))
+                        pushSnapshot(app, force = true)
+                        sendAck(msgId, if (res.updated) "ok" else "ok", res.message)
+                    }
+                    return
+                }
+                "rollback_web" -> {
+                    worker.execute {
+                        WebBundleUpdater.rollback(app)
+                        send(envelope("hello", JSONObject().put("webVersion", "")))
+                        pushSnapshot(app, force = true)
+                        sendAck(msgId, "ok", "已回退至 APK 内置原版")
+                    }
+                    return
+                }
                 // 注意：安全基线规定云端普通 cmd 不再执行免密 unlock / update_config
             }
             sendAck(msgId, "ok", action)
@@ -478,6 +510,7 @@ object CloudTunnelClient : TunnelListener {
                     .put("deviceName", Prefs.deviceName(app))
                     .put("port", Prefs.localPort(app))
                     .put("version", BuildConfig.VERSION_NAME)
+                    .put("webVersion", WebBundleUpdater.activeVersion(app))
                     .put("activeChild", store.activeChild())
                     .put("today", try { store.todayStats() } catch (_: Throwable) { JSONObject() })
                     .put("learning", try { DeviceRuntime.learning.status() } catch (_: Throwable) { JSONObject() })
