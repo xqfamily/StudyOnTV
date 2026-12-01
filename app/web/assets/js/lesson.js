@@ -70,6 +70,7 @@
 
   function clearTimers() {
     window.clearTimeout(st.autoTimer);
+    window.clearTimeout(enExTimer);
     window.clearInterval(st.fingerTimer);
     window.clearTimeout(st.eyeTimer);
     window.clearInterval(st.dictTimer);
@@ -333,12 +334,76 @@
     var box = $('lessonContainer');
     var lsn = st.lesson;
     if (!box || !lsn) return;
-    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本', html: 'AI 知识画布' }[lsn.mode] || '教学板';
+    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本', html: 'AI 知识画布', english: '英语单词图鉴' }[lsn.mode] || '教学板';
     var pyLabels = ['全注音', '仅生字', '无注音'];
     var reciteLabels = ['1.全文+拼音', '2.去拼音', '3.隐后半句', '4.留首字', '5.只留标题'];
 
     var secs = lsn.sections || [];
     var secsLen = secs.length;
+
+    if (lsn.mode === 'english') {
+      var enSec = secs[st.activeLine] || secs[0] || {};
+      var enDots = [];
+      for (var ed = 0; ed < secsLen; ed++) {
+        var edCls = ed < st.activeLine ? 'story-dot done' : (ed === st.activeLine ? 'story-dot active' : 'story-dot');
+        enDots.push('<span class="' + edCls + '"></span>');
+      }
+      var hasEnQuiz = !!(lsn.quiz && lsn.quiz.length);
+      var enEndHtml = '';
+      if (st.storyFinished || (st.activeLine + 1 >= secsLen && hasEnQuiz)) {
+        enEndHtml = '<div class="story-end-bar">' +
+          (hasEnQuiz
+            ? '<button type="button" class="story-end-btn primary" id="btnEnQuiz">🎯 按 OK 进入英语小问答（' + lsn.quiz.length + ' 题）</button>'
+            : '') +
+          '<button type="button" class="story-end-btn" id="btnEnReplay">🔁 重头再学</button>' +
+        '</div>';
+      }
+      var imgHtml = enSec.image
+        ? '<img class="en-card-img" src="' + esc(enSec.image) + '" alt="' + esc(enSec.word || '') + '" />'
+        : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:64px;">🔤</div>';
+      box.innerHTML =
+        '<div class="lesson-head">' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">🔤 英语单词图鉴</span>' +
+          (enSec.topicZh ? '<span class="lesson-pill">' + esc(enSec.topicZh) + '</span>' : '') + '</div>' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">语速：' + speedLabel(st.readSpeed) + '</span>' +
+          '<span class="lesson-pill">第 ' + (st.activeLine + 1) + ' / ' + Math.max(1, secsLen) + ' 词</span></div>' +
+        '</div>' +
+        '<h1 class="lesson-title story-title">' + esc(lsn.title || '') + '</h1>' +
+        '<div class="en-card-stage">' +
+          '<div class="en-card-img-wrap">' + imgHtml + '</div>' +
+          '<div class="en-card-info">' +
+            '<div class="en-word-big">' + esc(enSec.word || enSec.plain || '') + '</div>' +
+            '<div class="en-phonetic">' + esc(enSec.us || '') + (enSec.pos ? '  ·  ' + esc(enSec.pos) : '') + '</div>' +
+            '<div class="en-zh">' + esc(enSec.zh || '') + '</div>' +
+            (enSec.exEn
+              ? '<div class="en-example-box"><div class="en-ex-en">' + esc(enSec.exEn) + '</div>' +
+                (enSec.exZh ? '<div class="en-ex-zh">' + esc(enSec.exZh) + '</div>' : '') + '</div>'
+              : '') +
+            '<div class="story-progress-dots">' + enDots.join('') + '</div>' +
+            enEndHtml +
+            '<div class="en-attr-note">插画与美音源自 Word Atlas (CC BY 4.0)</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lesson-foot">' +
+          '<div class="hint"><span class="kbd">OK</span><span class="hint-text">' + (st.storyFinished && hasEnQuiz ? '进入小问答' : '听单词发音') + '</span>' +
+          '<span class="kbd">菜单</span><span class="hint-text">听例句朗读</span>' +
+          '<span class="kbd">←→</span><span class="hint-text">切换单词</span>' +
+          '<span class="kbd">↑↓</span><span class="hint-text">调语速</span>' +
+          '<span class="kbd">返回</span><span class="hint-text">退出</span></div>' +
+          '<div class="lesson-pill">Word Atlas 精选</div>' +
+        '</div>';
+      var beq = $('btnEnQuiz');
+      if (beq) beq.onclick = function () { startInlineStoryQuiz(); };
+      var ber = $('btnEnReplay');
+      if (ber) ber.onclick = function () {
+        st.storyFinished = false;
+        st.activeLine = 0;
+        renderLesson();
+        if (st.runMode === 'auto') scheduleAutoAdvance();
+        else speakActiveLine();
+      };
+      return;
+    }
 
     if (lsn.mode === 'html') {
       var hasCanvasQuiz = !!(lsn.quiz && lsn.quiz.length);
@@ -479,12 +544,26 @@
       '</div>';
   }
 
+  var enExTimer = 0;
+
   function speakActiveLine() {
+    window.clearTimeout(enExTimer);
     var lsn = st.lesson;
     if (!lsn) return;
     var secs = lsn.sections || [];
     var sec = secs[st.activeLine];
     if (!sec) return;
+    if (lsn.mode === 'english') {
+      playLessonAudio(sec.audio || lsn.fullAudio, sec.word || sec.plain);
+      if (sec.exAudio && st.runMode === 'auto') {
+        enExTimer = window.setTimeout(function () {
+          if (st.mode === 'lesson' && st.lesson && st.lesson.mode === 'english') {
+            playLessonAudio(sec.exAudio, sec.exEn || '');
+          }
+        }, 1700);
+      }
+      return;
+    }
     playLessonAudio(sec.audio || lsn.fullAudio, sec.plain);
     if (lsn.mode === 'story') startStoryFingerRead(sec);
   }
@@ -500,7 +579,7 @@
     var textLen = (sec.plain || '').length;
     var spd = (+st.readSpeed) || 1.0;
     var baseDur = sec.durationMs ? (+sec.durationMs) : Math.max(2500, Math.min(8000, textLen * 380));
-    var waitMs = Math.round(baseDur / spd) + 1500;
+    var waitMs = Math.round(baseDur / spd) + (st.lesson.mode === 'english' ? 2800 : 1500);
     st.autoTimer = window.setTimeout(function () {
       if (st.mode !== 'lesson' || st.runMode !== 'auto') return;
       if (st.activeLine + 1 < secs.length) {
@@ -508,11 +587,14 @@
         renderLesson();
         scheduleAutoAdvance();
       } else {
-        if (st.lesson.mode === 'story') {
+        if (st.lesson.mode === 'story' || st.lesson.mode === 'english') {
           st.storyFinished = true;
           renderLesson();
           var hasQuiz = !!(st.lesson.quiz && st.lesson.quiz.length);
-          showCloudToast(hasQuiz ? '故事听完啦！按 OK 键开始故事小问答吧' : (st.lesson.note || '故事听完啦，你真棒！'), 'flower');
+          var doneTxt = st.lesson.mode === 'english'
+            ? (hasQuiz ? '这组英语单词学完啦！按 OK 键开始小问答吧' : '单词学完啦，真棒！')
+            : (hasQuiz ? '故事听完啦！按 OK 键开始故事小问答吧' : (st.lesson.note || '故事听完啦，你真棒！'));
+          showCloudToast(doneTxt, 'flower');
         } else {
           showCloudToast('范读完成！请自己试着读一遍哦', 'flower');
         }
@@ -679,7 +761,14 @@
     $('qTotal').textContent = ' / ' + items.length;
     if (window.SOTV_KID) window.SOTV_KID.renderText($('qText'), item.q || '');
     else $('qText').textContent = item.q || '';
-    $('qMedia').innerHTML = '';
+    if (item.image) {
+      $('qMedia').innerHTML = '<img class="en-card-img" style="width:180px;height:180px;border-radius:18px;border:2px solid rgba(56,189,248,0.45);margin:0 auto 6px;" src="' + esc(item.image) + '" alt="" />';
+    } else {
+      $('qMedia').innerHTML = '';
+    }
+    if (item.audio && item.autoAudio !== false) {
+      playLessonAudio(item.audio, '');
+    }
     $('qFeedback').className = 'feedback';
     $('qOptions').className = 'options';
     var opts = item.a || [];
@@ -786,19 +875,19 @@
       return true;
     }
     if (action === 'up') {
-      if (st.lesson.mode === 'story') { cycleReadSpeed(); return true; }
+      if (st.lesson.mode === 'story' || st.lesson.mode === 'english') { cycleReadSpeed(); return true; }
       if (st.lesson.mode === 'math') { if (st.stepIndex > 0) st.stepIndex--; }
       else if (st.activeLine > 0) st.activeLine--;
       renderLesson(); return true;
     }
     if (action === 'down') {
-      if (st.lesson.mode === 'story') { cycleReadSpeed(); return true; }
+      if (st.lesson.mode === 'story' || st.lesson.mode === 'english') { cycleReadSpeed(); return true; }
       if (st.lesson.mode === 'math') { if (st.stepIndex < steps.length) st.stepIndex++; }
       else if (st.activeLine + 1 < secs.length) st.activeLine++;
       renderLesson(); return true;
     }
     if (action === 'left') {
-      if (st.lesson.mode === 'story') {
+      if (st.lesson.mode === 'story' || st.lesson.mode === 'english') {
         if (st.storyFinished) {
           st.storyFinished = false;
           st.activeLine = 0;
@@ -819,12 +908,15 @@
       renderLesson(); return true;
     }
     if (action === 'right') {
-      if (st.lesson.mode === 'story') {
+      if (st.lesson.mode === 'story' || st.lesson.mode === 'english') {
         if (st.activeLine + 1 < secs.length) {
           st.storyFinished = false;
           st.activeLine++;
           renderLesson();
           if (st.runMode === 'auto') scheduleAutoAdvance(); else speakActiveLine();
+        } else if (st.lesson.mode === 'english' && st.lesson.quiz && st.lesson.quiz.length) {
+          st.storyFinished = true;
+          renderLesson();
         }
         return true;
       }
@@ -833,11 +925,16 @@
       renderLesson(); return true;
     }
     if (action === 'menu') {
+      if (st.lesson.mode === 'english') {
+        var curEn = secs[st.activeLine];
+        if (curEn && curEn.exAudio) playLessonAudio(curEn.exAudio, curEn.exEn || '');
+        return true;
+      }
       st.pinyinLevel = (st.pinyinLevel + 1) % 3;
       renderLesson(); return true;
     }
     if (action === 'ok') {
-      if (st.lesson.mode === 'story' && st.storyFinished) {
+      if ((st.lesson.mode === 'story' || st.lesson.mode === 'english') && st.storyFinished) {
         if (startInlineStoryQuiz()) return true;
         st.storyFinished = false;
         st.activeLine = 0;
@@ -892,7 +989,7 @@
     }
     if (action === 'lesson_ctrl') {
       var act = payload.action;
-      var isStory = !!(st.lesson && st.lesson.mode === 'story');
+      var isStory = !!(st.lesson && (st.lesson.mode === 'story' || st.lesson.mode === 'english'));
       if (act === 'prev_section') handleKey(isStory ? 'left' : 'up');
       else if (act === 'next_section') handleKey(isStory ? 'right' : 'down');
       else if (act === 'play') handleKey('ok');
