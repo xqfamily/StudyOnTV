@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * 电视端前端 Web 资源（web/*）云端热更新引擎：
+ * 电视端前端 Web 资源（web 目录）云端热更新引擎：
  * - 从云端拉取 manifest 与 bundle.zip（~65KB），严格校验 SHA-256 与 Zip Slip；
  * - 校验核心入口文件完好后原子切换 active.json，仅保留当前 + 上一版；
  * - 任意单文件缺失、读取失败或 APK 升级后自动回落 APK 内置 assets/，杜绝白屏变砖。
@@ -80,7 +80,7 @@ object WebBundleUpdater {
         return cachedVersion
     }
 
-    /** 优先从已激活的热更新目录读取 web/* 文件，缺失或失败返回 null（由 LanServer 无缝回落 APK assets）。 */
+    /** 优先从已激活的热更新目录读取 web 目录文件，缺失或失败返回 null（由 LanServer 无缝回落 APK assets）。 */
     fun readFileBytes(context: Context, assetPath: String): ByteArray? {
         if (!assetPath.startsWith("web/") || assetPath.contains("..")) return null
         ensureLoaded(context)
