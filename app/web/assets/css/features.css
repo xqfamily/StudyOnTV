@@ -73,13 +73,50 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
   left: 50%;
   -webkit-transform: translateX(-50%);
   transform: translateX(-50%);
-  top: -0.44em;
+  top: -0.18em;
   text-align: center;
   white-space: nowrap;
-  font-size: 0.72em;
-  line-height: 1;
+  font-size: 0.78em;
+  line-height: 0.85;
   font-weight: 900;
   pointer-events: none;
+}
+
+/* 轻量紧凑行内拼音（专用于数学步骤、英语中文释义/例句、古诗标题与讲解，不带大田字格） */
+.sotv-iruby {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  vertical-align: bottom;
+  margin: 0 1px;
+  line-height: 1.1;
+}
+.sotv-iruby-py {
+  font-size: 0.48em;
+  line-height: 1.15;
+  margin-bottom: 1px;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+.sotv-iruby-hz {
+  line-height: 1.18;
+}
+.pq-media-img {
+  width: 156px;
+  height: 156px;
+  border-radius: 18px;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  margin: 0 auto 6px;
+  display: block;
+}
+.math-note-box {
+  margin-top: 10px;
+  color: #d1fae5;
+  font-size: 17px;
+  line-height: 1.5;
 }
 
 .sotv-tian {
@@ -531,39 +568,113 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .story-char .sotv-ruby-py .sotv-py { font-size: 14px; }
 }
 
-/* 矮宽横屏（如 440dpi 手机横屏 873x393）：切换为「左 SVG 微动画 + 右注音指读」两栏，避免底部触底 */
+/* 矮宽横屏（如 440dpi 手机横屏 835x392）：全面紧凑防溢出与防重叠，确保一屏完整可见 */
 @media (max-height: 480px) {
-  .lesson-wrap { padding: 6px 16px 8px; min-height: calc(100vh - 54px); }
+  html.tv-device .topbar { height: 42px; padding: 0 22px; }
+  html.tv-device .logo { width: 24px; height: 24px; margin-right: 10px; border-radius: 7px; }
+  html.tv-device .logo i { left: 8px; top: 6px; border-left-width: 9px; border-top-width: 6px; border-bottom-width: 6px; }
+  html.tv-device .brand-text { font-size: 15px; }
+  html.tv-device .pill { font-size: 12px; padding: 4px 11px; }
+  html.tv-device .clock { font-size: 14px; margin-left: 12px; }
+  html.tv-device #stage { height: calc(100vh - 42px); max-height: calc(100vh - 42px); padding: 4px 22px 6px; }
+
+  /* 1. 刷题与英语随堂小测：彻底解决配图挤选项、底部栏与 B/C/D 重叠 */
+  html.tv-device .quiz-wrap { -webkit-justify-content: flex-start; justify-content: flex-start; }
+  html.tv-device .quiz-head { position: relative; margin-bottom: 4px; }
+  html.tv-device .crumb-sub, html.tv-device .crumb-main, html.tv-device .counter { font-size: 13px; }
+  html.tv-device .counter b { font-size: 18px; }
+  html.tv-device .question { font-size: 21px; line-height: 1.3; margin: 2px 0 8px; }
+  html.tv-device .question.long { font-size: 18px; }
+  html.tv-device .question.longer { font-size: 16px; }
+  html.tv-device .question-media { margin-bottom: 6px; gap: 8px; -webkit-justify-content: center; justify-content: center; }
+  html.tv-device .question-media-image { max-height: 76px; }
+  html.tv-device .pq-media-img { width: 82px; height: 82px; border-radius: 12px; margin: 0 auto 2px; }
+  html.tv-device .options { width: 100%; }
+  html.tv-device .option { width: 48.5%; margin: 0 3% 8px 0; padding: 8px 14px; min-height: 48px; border-radius: 12px; font-size: 20px; }
+  html.tv-device .option:nth-child(2n) { margin-right: 0; }
+  html.tv-device .option .letter { width: 28px; height: 28px; line-height: 28px; margin-right: 12px; font-size: 14px; border-radius: 8px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  html.tv-device .option .sotv-ruby-py { min-height: 16px; margin-bottom: 1px; }
+  html.tv-device .option .sotv-ruby-py .sotv-py { font-size: 13px; }
+  html.tv-device .option .sotv-tian { width: 1.25em; height: 1.25em; line-height: 1.25em; font-size: 26px; }
+  html.tv-device .quiz-foot { position: relative; margin-top: auto; padding-top: 4px; }
+  html.tv-device .hint { font-size: 12px; }
+  html.tv-device .kbd { min-width: 24px; padding: 2px 6px; font-size: 11px; margin-right: 4px; }
+  html.tv-device .hint-text { margin-right: 10px; }
+
+  /* 2. 通用教学板、古诗陪读（4 句一屏完整呈现）、数学分步（3 步全露出）、听写 */
+  .lesson-wrap { padding: 4px 12px 6px; min-height: calc(100vh - 50px); }
   .lesson-head { margin-bottom: 4px; }
-  .lesson-pill { padding: 2px 9px; font-size: 12px; }
-  .story-title { font-size: 22px; margin: 0 0 6px; }
+  .lesson-pill { padding: 2px 8px; font-size: 11px; }
+  .lesson-title { font-size: 22px; margin: 0 0 2px; line-height: 1.2; }
+  .lesson-subtitle { font-size: 13px; margin-bottom: 6px; }
+  .lesson-side { width: 136px; padding: 8px; margin-left: 12px; }
+  .lesson-side-item { padding: 5px 8px; font-size: 13px; margin-bottom: 4px; }
+  .lesson-line-card { padding: 4px 10px; margin-bottom: 5px; border-radius: 10px; }
+  .lesson-line-card .sotv-ruby-py { min-height: 15px; margin-bottom: 1px; }
+  .lesson-line-card .sotv-ruby-py .sotv-py { font-size: 12px; }
+  .lesson-line-card .sotv-ruby-hz { font-size: 21px; }
+  .lesson-line-card .sotv-tian { min-width: 32px; width: 1.32em; height: 1.32em; line-height: 1.32em; }
+  .recite-bar { margin-bottom: 5px; }
+  .recite-step { font-size: 11px; padding: 2px 7px; }
+  .lesson-note-box { padding: 12px 16px; font-size: 17px; line-height: 1.75; }
+
+  /* 数学分步讲解 */
+  .math-split { -webkit-align-items: stretch; align-items: stretch; }
+  .math-tenframe-box { padding: 8px 10px; }
+  .math-tenframe-box svg { max-height: 132px; width: auto; }
+  .math-note-box { font-size: 13px; margin-top: 6px; }
+  .math-step-row { padding: 6px 10px; margin-bottom: 6px; font-size: 14px; border-radius: 10px; line-height: 1.45; }
+  .math-step-row b { font-size: 16px; margin-left: 8px; white-space: nowrap; }
+
+  /* 听写机 */
+  .dict-stage { margin: 4px 0 8px; }
+  .dict-slot { width: 58px; height: 58px; border-radius: 12px; }
+  .dict-ring { width: 58px; height: 58px; font-size: 24px; }
+
+  /* 3. 故事绘本 */
+  .story-title { font-size: 20px; margin: 0 0 4px; }
   .story-stage-wrap {
     -webkit-flex-direction: row; flex-direction: row;
     -webkit-align-items: center; align-items: center;
     -webkit-justify-content: space-between; justify-content: space-between;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .story-svg-box {
-    width: 42%; max-width: 360px; height: 168px; margin: 0 14px 0 0; -webkit-flex-shrink: 0; flex-shrink: 0;
+    width: 42%; max-width: 340px; height: 158px; margin: 0 12px 0 0; -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .story-right-col { width: 56%; -webkit-flex: 1; flex: 1; min-width: 0; }
-  .story-text-card { padding: 10px 14px; border-radius: 14px; }
+  .story-text-card { padding: 8px 12px; border-radius: 14px; }
   .story-char { margin: 2px 3px; }
-  .story-char .sotv-ruby-py { min-height: 18px; margin-bottom: 1px; }
-  .story-char .sotv-ruby-py .sotv-py { font-size: 13px; }
-  .story-char .sotv-ruby-hz { font-size: 24px; min-width: 36px; line-height: 1.35em; }
-  .story-punc { font-size: 22px; margin: 0 1px 6px; }
-  .story-progress-dots { margin-top: 6px; }
-  .story-end-bar { margin-top: 6px; }
-  .story-end-btn { padding: 6px 14px; font-size: 14px; }
-  .html-canvas-stage { padding: 10px 12px; border-radius: 14px; max-height: calc(100vh - 150px); }
-  .en-card-img-wrap { width: 175px; height: 175px; border-radius: 18px; margin-right: 14px; }
-  .en-card-info { padding: 10px 14px; border-radius: 14px; }
-  .en-word-big { font-size: 34px; }
-  .en-phonetic { font-size: 15px; margin-top: 4px; }
-  .en-zh { font-size: 20px; margin-top: 6px; }
-  .en-example-box { margin-top: 8px; padding: 8px 10px; }
-  .en-ex-en { font-size: 15px; }
-  .en-ex-zh { font-size: 13px; margin-top: 3px; }
-  .lesson-foot { padding-top: 6px; }
+  .story-char .sotv-ruby-py { min-height: 16px; margin-bottom: 1px; }
+  .story-char .sotv-ruby-py .sotv-py { font-size: 12px; }
+  .story-char .sotv-ruby-hz { font-size: 22px; min-width: 34px; line-height: 1.32em; }
+  .story-punc { font-size: 20px; margin: 0 1px 4px; }
+  .story-progress-dots { margin-top: 5px; }
+  .story-end-bar { margin-top: 5px; }
+  .story-end-btn { padding: 5px 12px; font-size: 13px; }
+
+  /* 4. 英语单词图鉴（图框、例句与底部提示完整落在 392px 首屏） */
+  .en-card-stage { margin: 2px auto 4px; }
+  .en-card-img-wrap { width: 152px; height: 152px; border-radius: 16px; margin-right: 14px; }
+  .en-card-info { padding: 8px 14px; border-radius: 14px; }
+  .en-word-big { font-size: 28px; line-height: 1.08; }
+  .en-phonetic { font-size: 13px; margin-top: 2px; }
+  .en-zh { font-size: 17px; margin-top: 4px; line-height: 1.45; }
+  .en-example-box { margin-top: 6px; padding: 6px 10px; border-radius: 10px; }
+  .en-ex-en { font-size: 14px; line-height: 1.3; }
+  .en-ex-zh { font-size: 13px; margin-top: 3px; line-height: 1.45; }
+  .en-attr-note { display: none; }
+
+  /* 5. AI 自由画布 */
+  .html-canvas-stage { padding: 8px 12px; border-radius: 14px; max-height: calc(100vh - 132px); }
+
+  /* 6. 家长扫码配对页：底部 4 按钮全部完整留在首屏 */
+  html.tv-device #screen-pair .pair-wrap,
+  html.tv-device #screen-pair .lock-wrap { padding: 4px 0; }
+  html.tv-device #screen-pair .qr-box { width: 146px; height: 146px; padding: 8px; margin-bottom: 8px; border-radius: 14px; }
+  html.tv-device #screen-pair .qr-box img,
+  html.tv-device #screen-pair .qr-box canvas { width: 130px; height: 130px; }
+  html.tv-device #screen-pair .btn { padding: 8px 14px; font-size: 13px; border-radius: 10px; margin-right: 8px; }
+
+  .lesson-foot { padding-top: 4px; margin-top: auto; }
 }

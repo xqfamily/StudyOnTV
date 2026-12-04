@@ -289,14 +289,30 @@
     }, 60);
   }
 
+  function markCloudConnected() {
+    var pill = document.querySelector('.topbar .pill');
+    if (pill && pill.textContent && pill.textContent.indexOf('正在连接') >= 0) {
+      pill.textContent = '已连云端';
+    }
+  }
+
+  function renderInlineRuby(rubyText, fallbackPlain) {
+    var src = rubyText || fallbackPlain || '';
+    if (rubyText && window.SOTV_KID && typeof window.SOTV_KID.renderInlineRubyHtml === 'function') {
+      return window.SOTV_KID.renderInlineRubyHtml(rubyText, st.pinyinLevel === 2);
+    }
+    return esc(src);
+  }
+
   function startInlineStoryQuiz() {
     var lsn = st.lesson;
     if (!lsn || !lsn.quiz || !lsn.quiz.length) return false;
     clearTimers();
     nativeCall('stopReading');
     st.mode = 'push-quiz';
+    var qSuffix = lsn.mode === 'english' ? ' · 英语小问答' : (lsn.mode === 'html' ? ' · 知识小问答' : ' · 故事小问答');
     st.pushQuiz = {
-      title: (lsn.title || '故事') + ' · 故事小问答',
+      title: (lsn.title || '随堂') + qSuffix,
       quizMode: 'practice',
       items: lsn.quiz
     };
@@ -374,10 +390,10 @@
           '<div class="en-card-info">' +
             '<div class="en-word-big">' + esc(enSec.word || enSec.plain || '') + '</div>' +
             '<div class="en-phonetic">' + esc(enSec.us || '') + (enSec.pos ? '  ·  ' + esc(enSec.pos) : '') + '</div>' +
-            '<div class="en-zh">' + esc(enSec.zh || '') + '</div>' +
+            '<div class="en-zh">' + renderInlineRuby(enSec.zhRuby, enSec.zh) + '</div>' +
             (enSec.exEn
               ? '<div class="en-example-box"><div class="en-ex-en">' + esc(enSec.exEn) + '</div>' +
-                (enSec.exZh ? '<div class="en-ex-zh">' + esc(enSec.exZh) + '</div>' : '') + '</div>'
+                (enSec.exZh ? '<div class="en-ex-zh">' + renderInlineRuby(enSec.exZhRuby, enSec.exZh) + '</div>' : '') + '</div>'
               : '') +
             '<div class="story-progress-dots">' + enDots.join('') + '</div>' +
             enEndHtml +
@@ -493,16 +509,18 @@
         var sp = lsn.steps[i];
         var cls = i < st.stepIndex ? 'done' : (i === st.stepIndex ? 'current' : 'locked');
         var rightTxt = i < st.stepIndex ? esc(sp.answer) : (i === st.stepIndex ? '按 OK 揭示' : '？');
-        var leftTxt = i <= st.stepIndex ? esc((i + 1) + '. ' + sp.prompt) : ((i + 1) + '. 想一想…');
-        stepRows.push('<div class="math-step-row ' + cls + '"><span>' + leftTxt + '</span><b>' + rightTxt + '</b></div>');
+        var leftHtml = i <= st.stepIndex
+          ? ((i + 1) + '. ' + renderInlineRuby(sp.promptRuby, sp.prompt))
+          : ((i + 1) + '. 想一想…');
+        stepRows.push('<div class="math-step-row ' + cls + '"><span>' + leftHtml + '</span><b>' + rightTxt + '</b></div>');
       }
       mainHtml = '<div class="math-split">' +
-        '<div class="math-tenframe-box">' + tfHtml + (lsn.note && st.stepIndex >= lsn.steps.length ? '<div style="margin-top:12px;color:#d1fae5;font-size:18px;">' + esc(lsn.note) + '</div>' : '') + '</div>' +
+        '<div class="math-tenframe-box">' + tfHtml + (lsn.note && st.stepIndex >= lsn.steps.length ? '<div class="math-note-box">' + renderInlineRuby(lsn.noteRuby, lsn.note) + '</div>' : '') + '</div>' +
         '<div class="math-steps-box">' + stepRows.join('') + '</div></div>';
     } else if (st.viewTab === 1) {
       mainHtml = '<div class="lesson-note-box">' +
         (lsn.image ? '<img src="' + esc(lsn.image) + '" style="max-height:130px;margin-bottom:12px;border-radius:10px;display:block;"/>' : '') +
-        '<div>' + esc(lsn.note || '暂无更多讲解') + '</div></div>';
+        '<div>' + renderInlineRuby(lsn.noteRuby, lsn.note || '暂无更多讲解') + '</div></div>';
     } else {
       var reciteBar = '';
       if (st.viewTab === 2) {
@@ -535,7 +553,7 @@
         '<span class="lesson-pill">' + (st.runMode === 'auto' ? '自学范读模式' : '陪学模式') + '</span></div>' +
         '<div class="lesson-pills"><span class="lesson-pill">拼音：' + pyLabels[st.pinyinLevel] + '</span></div>' +
       '</div>' +
-      '<h1 class="lesson-title">' + esc(lsn.title || '') + '</h1>' +
+      '<h1 class="lesson-title">' + (lsn.titleRuby ? renderInlineRuby(lsn.titleRuby, lsn.title) : esc(lsn.title || '')) + '</h1>' +
       '<div class="lesson-subtitle">' + esc(lsn.subtitle || '') + '</div>' +
       '<div class="lesson-body"><div class="lesson-main">' + mainHtml + '</div>' + (lsn.mode !== 'math' ? sideHtml : '') + '</div>' +
       '<div class="lesson-foot">' +
@@ -762,7 +780,7 @@
     if (window.SOTV_KID) window.SOTV_KID.renderText($('qText'), item.q || '');
     else $('qText').textContent = item.q || '';
     if (item.image) {
-      $('qMedia').innerHTML = '<img class="en-card-img" style="width:180px;height:180px;border-radius:18px;border:2px solid rgba(56,189,248,0.45);margin:0 auto 6px;" src="' + esc(item.image) + '" alt="" />';
+      $('qMedia').innerHTML = '<img class="en-card-img pq-media-img" src="' + esc(item.image) + '" alt="" />';
     } else {
       $('qMedia').innerHTML = '';
     }
@@ -803,7 +821,7 @@
     var statusEl = $('cloudPairStatus'), digitsEl = $('cloudPairCodeBox');
     apiReq('GET', '/api/pair/state', null, function (err, info) {
       var curOrigin = (info && info.origin) || '';
-      var origin = curOrigin || window.prompt('请输入服务端地址（如 https://tv.icodebug.cn）：', 'https://tv.icodebug.cn') || '';
+      var origin = curOrigin || 'https://tv.icodebug.cn';
       if (!origin) return;
       if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '正在向云端申请 6 位配对码…'; }
       apiReq('POST', '/api/pair/start', { origin: origin }, function (e2, data) {
@@ -962,6 +980,7 @@
   var cloudPollBusy = false;
 
   function handleCloudEvent(action, payload) {
+    markCloudConnected();
     payload = payload || {};
     var seq = +payload._seq || 0;
     if (seq > 0) {

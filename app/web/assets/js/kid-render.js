@@ -158,6 +158,15 @@
     return safe;
   }
 
+  function renderInlineRubyHtml(rawText, hidePinyin) {
+    var safe = esc(rawText);
+    safe = safe.replace(/\[\[ruby:([^|\]]+)\|([^\]]+)\]\]/g, function (_, py, hz) {
+      if (hidePinyin) return '<span class="sotv-iruby-hz">' + hz + '</span>';
+      return '<span class="sotv-iruby"><span class="sotv-iruby-py">' + renderPinyinHtml(py) + '</span><span class="sotv-iruby-hz">' + hz + '</span></span>';
+    });
+    return safe;
+  }
+
   function renderText(el, rawText) {
     if (!el) return;
     var text = String(rawText == null ? '' : rawText);
@@ -230,6 +239,7 @@
   window.SOTV_KID = {
     hasRichTokens: hasRichTokens,
     renderRichHtml: renderRichHtml,
+    renderInlineRubyHtml: renderInlineRubyHtml,
     renderText: renderText,
     stripTokenText: stripTokenText,
     isKidCardOptions: isKidCardOptions,
