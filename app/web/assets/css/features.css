@@ -379,7 +379,7 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   background: rgba(255, 255, 255, 0.04); font-size: 22px; line-height: 1.35;
   display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center;
 }
-.math-step-row span { -webkit-flex: 1; flex: 1; min-width: 0; text-align: left; padding-right: 14px; }
+.math-step-row > span { -webkit-flex: 1; flex: 1; min-width: 0; text-align: left; padding-right: 14px; }
 .math-step-row b { white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: right; font-weight: 900; }
 .math-step-row.done { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); color: #d1fae5; }
 .math-step-row.current { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); color: #fef3c7; }
