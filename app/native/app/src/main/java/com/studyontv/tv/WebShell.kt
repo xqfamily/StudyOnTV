@@ -2,14 +2,19 @@ package com.studyontv.tv
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 
 
 
@@ -55,6 +60,12 @@ class WebShell(private val context: Context) {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 return !isAllowed(url)
             }
+
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val reqUrl = request?.url?.toString() ?: return null
+                if (!shouldProxyCloudMedia(reqUrl)) return null
+                return fetchWithCloudCerts(reqUrl)
+            }
         }
         web.webChromeClient = WebChromeClient()
         web.loadUrl(url)
@@ -62,6 +73,63 @@ class WebShell(private val context: Context) {
     }
 
     
+    /** Android 5/6 老电视 WebView 缺失 ISRG Root X1/X2，对已绑定云端域名的 HTTPS 图片/媒体走 CloudCerts 严格校验证书代理 */
+    private fun shouldProxyCloudMedia(rawUrl: String): Boolean {
+        if (Build.VERSION.SDK_INT >= 26) return false
+        if (!rawUrl.startsWith("https://")) return false
+        return try {
+            val targetHost = URL(rawUrl).host.lowercase()
+            val allowedHosts = listOf(Prefs.cloudOrigin(context), Prefs.audioBaseUrl(context), "https://tv.icodebug.cn")
+                .mapNotNull { try { URL(it).host.lowercase() } catch (_: Throwable) { null } }
+                .toSet()
+            targetHost in allowedHosts
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun fetchWithCloudCerts(rawUrl: String): WebResourceResponse? {
+        return try {
+            val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+                if (this is HttpsURLConnection) {
+                    sslSocketFactory = CloudCerts.sslSocketFactory(context)
+                    hostnameVerifier = CloudCerts.hostnameVerifier
+                }
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 15000
+                instanceFollowRedirects = true
+            }
+            val code = conn.responseCode
+            val rawCt = conn.contentType ?: guessMime(rawUrl)
+            val mime = rawCt.substringBefore(';').trim().ifEmpty { guessMime(rawUrl) }
+            val bytes = (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            conn.disconnect()
+            if (code !in 200..299) return null
+            val headers = mapOf(
+                "Access-Control-Allow-Origin" to "*",
+                "Cache-Control" to "public, max-age=86400",
+            )
+            WebResourceResponse(mime, "utf-8", code, "OK", headers, ByteArrayInputStream(bytes))
+        } catch (t: Throwable) {
+            Diag.warn("WebShell", "cloud media proxy failed url=${rawUrl.take(80)} err=${t.message}")
+            null
+        }
+    }
+
+    private fun guessMime(url: String): String {
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            path.endsWith(".webp") -> "image/webp"
+            path.endsWith(".png") -> "image/png"
+            path.endsWith(".gif") -> "image/gif"
+            path.endsWith(".jpg") || path.endsWith(".jpeg") -> "image/jpeg"
+            path.endsWith(".svg") -> "image/svg+xml"
+            path.endsWith(".mp3") -> "audio/mpeg"
+            else -> "application/octet-stream"
+        }
+    }
+
     fun warmUp(url: String) {
         Thread {
             try {

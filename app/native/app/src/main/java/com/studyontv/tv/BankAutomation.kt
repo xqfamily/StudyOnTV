@@ -115,7 +115,12 @@ object BankAutomation {
         }
     }
     fun syncSource(store: LocalStore, source: JSONObject): Int {
-        val connection = URL(source.getString("url")).openConnection() as HttpURLConnection
+        val connection = (URL(source.getString("url")).openConnection() as HttpURLConnection).apply {
+            if (this is javax.net.ssl.HttpsURLConnection) {
+                sslSocketFactory = CloudCerts.sslSocketFactory(DeviceRuntime.appContext)
+                hostnameVerifier = CloudCerts.hostnameVerifier
+            }
+        }
         val text = try {
             connection.connectTimeout = 10000; connection.readTimeout = 20000
             require(connection.responseCode in 200..299)

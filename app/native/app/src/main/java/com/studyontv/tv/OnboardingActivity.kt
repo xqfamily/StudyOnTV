@@ -63,7 +63,7 @@ class OnboardingActivity : Activity() {
         status.addView(statusCopy, LinearLayout.LayoutParams(0, -2, 1f))
         intro.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
         val actions = LinearLayout(this).apply { orientation = if (tv) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
-        val oneClickAdb = TvUi.button(this, "⚡ 本机 ADB 一键授权（推荐电视）", true) { showOneClickAdbDialog() }
+        val oneClickAdb = TvUi.button(this, "本机 ADB 一键授权（推荐电视）", true) { showOneClickAdbDialog() }
         val manage = TvUi.button(this, "完成，进入家长设置 / 扫码配对", false) { complete(true) }
         val learn = TvUi.button(this, "先开始学习") { complete(false) }
         if (tv) {
@@ -223,7 +223,7 @@ class OnboardingActivity : Activity() {
             cmds.joinToString("\n• ", prefix = "• ") +
             "\n\n点击确定后，系统若弹出「允许 USB 调试吗？」，请勾选「一律允许」并确认。"
         android.app.AlertDialog.Builder(this)
-            .setTitle("⚡ 本机 ADB 一键授权")
+            .setTitle("本机 ADB 一键授权")
             .setMessage(msg)
             .setPositiveButton("立即执行") { _, _ ->
                 Toast.makeText(this, "正在连接本机 5555 端口执行授权…", Toast.LENGTH_SHORT).show()
@@ -235,7 +235,7 @@ class OnboardingActivity : Activity() {
                         refresh()
                         if (res.ok) {
                             android.app.AlertDialog.Builder(this)
-                                .setTitle("✅ 一键授权执行完成")
+                                .setTitle("一键授权执行完成")
                                 .setMessage("已授予悬浮窗、无障碍、后台白名单等权限（可在右侧查看实时状态）。\n\n安全提示：建议现在回到电视系统设置关闭「ADB 调试」，已授予的权限不会丢失。")
                                 .setPositiveButton("知道了", null)
                                 .show()

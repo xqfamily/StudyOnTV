@@ -37,7 +37,11 @@ object CloudCerts {
         get() = cachedSocketFactory ?: (HttpsURLConnection.getDefaultSSLSocketFactory())
 
     fun init(context: Context) {
-        sslSocketFactory(context.applicationContext)
+        val factory = sslSocketFactory(context.applicationContext)
+        try {
+            HttpsURLConnection.setDefaultSSLSocketFactory(factory)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun trustManager(context: Context): X509TrustManager {
@@ -80,19 +84,32 @@ object CloudCerts {
         null
     }
 
+    private val pemBlockRegex = Regex("-----BEGIN CERTIFICATE-----[\\s\\S]+?-----END CERTIFICATE-----")
+
     private fun loadBundledTrustManager(context: Context): X509TrustManager? = try {
         val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
         val cf = CertificateFactory.getInstance("X.509")
-        context.assets.open("certs/cloud_roots.pem").use { stream ->
-            val certs = cf.generateCertificates(stream)
-            certs.forEachIndexed { idx, cert ->
+        val pemText = context.assets.open("certs/cloud_roots.pem").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        var loaded = 0
+        pemBlockRegex.findAll(pemText).forEachIndexed { idx, match ->
+            try {
+                val block = match.value.replace("\r\n", "\n") + "\n"
+                val cert = cf.generateCertificate(block.byteInputStream(Charsets.UTF_8))
                 ks.setCertificateEntry("cloud_root_$idx", cert)
+                loaded++
+            } catch (_: Throwable) {
             }
         }
-        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-        tmf.init(ks)
-        tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
-    } catch (_: Throwable) {
+        Diag.info("CloudCerts", "loaded $loaded bundled root CAs")
+        if (loaded == 0) {
+            null
+        } else {
+            val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            tmf.init(ks)
+            tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+        }
+    } catch (t: Throwable) {
+        Diag.warn("CloudCerts", "load bundled roots failed: ${t.message}")
         null
     }
 }

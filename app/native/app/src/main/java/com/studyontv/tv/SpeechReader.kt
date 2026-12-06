@@ -14,9 +14,11 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * Activity 与悬浮层共用同一朗读通路；云端失败静默回落到系统。
@@ -157,6 +159,49 @@ object SpeechReader {
         }
     }
 
+    private fun downloadHttpsAudioToCache(app: Context, rawUrl: String): File {
+        val dir = File(app.cacheDir, "audio_dl").apply { if (!exists()) mkdirs() }
+        val digest = MessageDigest.getInstance("SHA-1").digest(rawUrl.toByteArray(Charsets.UTF_8))
+        val hash = digest.joinToString("") { "%02x".format(it) }.take(24)
+        val cached = File(dir, "$hash.mp3")
+        if (cached.isFile && cached.length() > 128L) {
+            cached.setLastModified(System.currentTimeMillis())
+            return cached
+        }
+        val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+            if (this is HttpsURLConnection) {
+                sslSocketFactory = CloudCerts.sslSocketFactory(app)
+                hostnameVerifier = CloudCerts.hostnameVerifier
+            }
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 15000
+            instanceFollowRedirects = true
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw java.io.IOException("HTTP $code")
+            val tmp = File(dir, "$hash.tmp")
+            conn.inputStream.use { inp -> tmp.outputStream().use { out -> inp.copyTo(out) } }
+            if (tmp.length() < 64L) {
+                tmp.delete()
+                throw java.io.IOException("audio too small")
+            }
+            if (cached.exists()) cached.delete()
+            if (!tmp.renameTo(cached)) {
+                tmp.copyTo(cached, overwrite = true)
+                tmp.delete()
+            }
+            val all = dir.listFiles { f -> f.isFile && f.name.endsWith(".mp3") }
+            if (all != null && all.size > 240) {
+                all.sortedBy { it.lastModified() }.take(all.size - 200).forEach { it.delete() }
+            }
+            return cached
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun playAudioItem(app: Context, queue: List<String>, index: Int, request: Int, speed: Float = 1.0f) {
         if (request != generation) return
         if (index >= queue.size) {
@@ -165,10 +210,33 @@ object SpeechReader {
             return
         }
         val currentUrl = queue[index]
+        if (currentUrl.startsWith("https://")) {
+            markSpeaking(true)
+            worker.execute {
+                try {
+                    val localFile = downloadHttpsAudioToCache(app, currentUrl)
+                    main.post {
+                        if (request == generation) startMediaPlayerWithSource(app, queue, index, request, speed, localFile.absolutePath)
+                    }
+                } catch (e: Exception) {
+                    main.post {
+                        if (request == generation) {
+                            audioFailed(app, request, e.javaClass.simpleName, "音频下载失败（${e.javaClass.simpleName} ${e.message?.take(60).orEmpty()}），请检查网络或改用朗读")
+                        }
+                    }
+                }
+            }
+            return
+        }
+        startMediaPlayerWithSource(app, queue, index, request, speed, currentUrl)
+    }
+
+    private fun startMediaPlayerWithSource(app: Context, queue: List<String>, index: Int, request: Int, speed: Float, dataSource: String) {
+        if (request != generation) return
         try {
             markSpeaking(true)
             player = MediaPlayer().apply {
-                setAudioAttributes(attributes); setDataSource(currentUrl)
+                setAudioAttributes(attributes); setDataSource(dataSource)
                 setOnPreparedListener {
                     if (request == generation) {
                         markSpeaking(true)
