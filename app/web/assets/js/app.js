@@ -993,7 +993,9 @@
   }
   window.TV = {
     move: function (dir) {
-      if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) return window.SOTV_LESSON.handleKey(dir);
+      if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) {
+        if (window.SOTV_LESSON.handleKey(dir)) return true;
+      }
       return move(dir);
     },
     select: function () {

@@ -106,11 +106,16 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
 .sotv-iruby-hz {
   line-height: 1.18;
 }
+.question-media img.pq-media-img,
 .pq-media-img {
-  width: 156px;
-  height: 156px;
+  width: 148px;
+  height: 148px;
+  max-width: 148px;
+  max-height: 148px;
+  object-fit: contain;
   border-radius: 18px;
   border: 2px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.65);
   margin: 0 auto 6px;
   display: block;
 }
@@ -621,6 +626,24 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 
   .lesson-hero-img { max-height: calc(100vh - 196px); }
   .lesson-foot { padding-top: 6px; margin-top: 4px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+
+  /* 标准 1080p@320dpi 智能电视（960x540）刷题与带图随堂小测一屏完整展示 */
+  html .topbar, html.tv-device .topbar { height: 50px !important; min-height: 50px !important; padding: 0 36px !important; }
+  html #stage, html.tv-device #stage { padding: 4px 36px 10px !important; height: calc(100vh - 50px) !important; max-height: calc(100vh - 50px) !important; min-height: 0 !important; }
+  html .quiz-wrap, html.tv-device .quiz-wrap { -webkit-justify-content: flex-start !important; justify-content: flex-start !important; min-height: 0 !important; height: 100% !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  html .quiz-head, html.tv-device .quiz-head { position: relative !important; margin: 0 0 4px !important; }
+  html .question, html.tv-device .question { font-size: 25px !important; line-height: 1.24 !important; margin: 2px 0 6px !important; }
+  html .question.long, html.tv-device .question.long { font-size: 21px !important; }
+  html .question.longer, html.tv-device .question.longer { font-size: 18px !important; }
+  html .question-media, html.tv-device .question-media { margin-bottom: 8px !important; -webkit-justify-content: center; justify-content: center; }
+  html .question-media-image, html.tv-device .question-media-image { max-height: 110px !important; }
+  html .question-media img.pq-media-img,
+  html .pq-media-img { width: 110px !important; height: 110px !important; max-width: 110px !important; max-height: 110px !important; border-radius: 14px; margin: 0 auto 2px; }
+  html .options, html.tv-device .options { gap: 10px 16px !important; }
+  html .option, html.tv-device .option { padding: 10px 16px !important; min-height: 50px !important; margin-bottom: 8px !important; font-size: 20px !important; border-radius: 12px !important; }
+  html .option .letter, html.tv-device .option .letter { width: 32px !important; height: 32px !important; line-height: 32px !important; margin-right: 12px !important; font-size: 15px !important; border-radius: 8px !important; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  html .option .opt-text, html.tv-device .option .opt-text { font-size: 20px !important; }
+  html .quiz-foot, html.tv-device .quiz-foot { position: relative !important; margin: auto 0 0 !important; padding-top: 4px !important; }
 }
 
 /* 矮宽横屏（如 440dpi 手机横屏 835x392）：全面紧凑防溢出与防重叠，确保一屏完整可见 */

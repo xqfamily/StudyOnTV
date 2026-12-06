@@ -141,7 +141,15 @@
       apiReq('POST', '/api/lesson/exit', { lessonId: st.lesson.lessonId || '', seconds: sec }, function () {});
     }
     st.mode = '';
-    nativeCall('exitToLauncher');
+    st.pushQuiz = null;
+    var lrn = window.TV && window.TV.state && window.TV.state.learning;
+    var locked = !!(lrn && !lrn.free && lrn.reason);
+    if (typeof window.SOTV_RESUME === 'function') {
+      try { window.SOTV_RESUME(); } catch (e) {}
+    }
+    if (!locked) {
+      nativeCall('exitToLauncher');
+    }
   }
 
   /* ---------- 三档拼音脚手架 + 五档渐隐背诵渲染 ---------- */
@@ -774,10 +782,14 @@
         var granted = (res && res.grantedMinutes) || 0;
         var tip = granted > 0 ? ('太棒啦！获得 ' + granted + ' 分钟看电视奖励！') : '随堂小测完成啦，按返回键继续！';
         $('qText').textContent = '答对 ' + st.pqFirstCorrect + ' / ' + items.length + ' 题 · ' + tip;
-        $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="home">完成退出</button>';
+        $('qOptions').innerHTML = '<button class="btn btn-primary focusable focused" id="pqDoneExit" data-action="home">完成退出</button>';
+        var exitBtn = $('pqDoneExit');
+        if (exitBtn) {
+          exitBtn.onclick = function () { exitToNormal(); };
+          try { exitBtn.focus(); } catch (e) {}
+        }
         $('qMedia').innerHTML = '';
         $('qFeedback').className = 'feedback';
-        if (window.TV && window.TV.focusDefault) window.TV.focusDefault();
       });
       return;
     }
@@ -789,7 +801,7 @@
     if (window.SOTV_KID) window.SOTV_KID.renderText($('qText'), item.q || '');
     else $('qText').textContent = item.q || '';
     if (item.image) {
-      $('qMedia').innerHTML = '<img class="en-card-img pq-media-img" src="' + esc(item.image) + '" alt="" />';
+      $('qMedia').innerHTML = '<img class="pq-media-img" src="' + esc(item.image) + '" alt="" />';
     } else {
       $('qMedia').innerHTML = '';
     }
@@ -868,14 +880,41 @@
   }
 
   /* ---------- 遥控器与手机教鞭统一按键处理 ---------- */
+  function movePushQuizFocus(dir) {
+    var list = document.querySelectorAll('#qOptions .focusable');
+    if (!list || !list.length) return true;
+    var cur = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].classList.contains('focused')) { cur = i; break; }
+    }
+    var next = cur;
+    if (dir === 'right') next = Math.min(list.length - 1, cur + 1);
+    else if (dir === 'left') next = Math.max(0, cur - 1);
+    else if (dir === 'down') next = Math.min(list.length - 1, cur + 2);
+    else if (dir === 'up') next = Math.max(0, cur - 2);
+    for (var j = 0; j < list.length; j++) list[j].classList.remove('focused');
+    list[next].classList.add('focused');
+    try { list[next].focus(); } catch (e) {}
+    return true;
+  }
+
   function handleKey(action) {
     if (st.mode === 'push-quiz') {
       if (action === 'back') { exitToNormal(); return true; }
+      if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
+        return movePushQuizFocus(action);
+      }
+      if (action === 'menu') {
+        var pq = st.pushQuiz;
+        var curItem = pq && pq.items && pq.items[st.pqIndex];
+        if (curItem && curItem.audio) playLessonAudio(curItem.audio, '');
+        return true;
+      }
       if (action === 'ok') {
-        var focused = document.querySelector('#qOptions .focused') || document.querySelector('#qOptions [data-pq-opt]');
+        var focused = document.querySelector('#qOptions .focused') || document.querySelector('#qOptions .focusable');
         if (focused && focused.click) { focused.click(); return true; }
       }
-      return false;
+      return true;
     }
     if (st.mode === 'dictation') {
       if (action === 'back') { exitToNormal(); return true; }
