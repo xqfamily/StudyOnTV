@@ -43,7 +43,8 @@ object CloudTunnelClient : TunnelListener {
     @Volatile private var appContext: Context? = null
     @Volatile private var primary: Transport? = null
     @Volatile private var probeWs: WsTransport? = null
-    @Volatile private var clockOffsetMs: Long = 0L
+    @Volatile private var serverTimeAnchorMs: Long = 0L
+    @Volatile private var elapsedAnchorMs: Long = 0L
     @Volatile private var lastClockCalibrated: Boolean = false
     @Volatile private var lastReconnectAttemptAt = 0L
     @Volatile private var reconnectAttempts = 0
@@ -192,11 +193,7 @@ object CloudTunnelClient : TunnelListener {
         val body = envelope.optJSONObject("body") ?: JSONObject()
 
         if (type == "hello_ack") {
-            val srvTime = body.optLong("serverTime", 0L)
-            if (srvTime > 1_700_000_000_000L) {
-                clockOffsetMs = srvTime - System.currentTimeMillis()
-                lastClockCalibrated = true
-            }
+            calibrateServerClock(body.optLong("serverTime", 0L))
             val transports = body.optJSONArray("transports")
             val wsSupported = transports != null && (0 until transports.length()).any { transports.optString(it) == "ws" }
             val wsPath = body.optString("wsPath", "/ziyin/tv/ws?deviceId=${Prefs.ensureDeviceId(app)}")
@@ -224,6 +221,7 @@ object CloudTunnelClient : TunnelListener {
             return
         }
         if (type == "pong") {
+            calibrateServerClock(body.optLong("serverTime", 0L))
             // WS ping/pong 验证通过：正式升级主通道并停止长轮询
             if (transportName == "ws" && probeWs != null && primary !== probeWs) {
                 val old = primary
@@ -242,9 +240,10 @@ object CloudTunnelClient : TunnelListener {
             return
         }
 
-        // 过期判断（仅在服务端时间已校准或本地时钟>=2024年时启用，避开老电视 1970 坑）
+        // 过期判断：优先用基于单调时钟 (elapsedRealtime) 的服务端时间锚点，
+        // 彻底免疫智能电视开机 NTP 校时导致的墙钟跳变（否则 clockOffsetMs 会永久偏置误判 expired）。
         val exp = envelope.optLong("expiresAt", 0L)
-        val estimatedNow = System.currentTimeMillis() + clockOffsetMs
+        val estimatedNow = estimatedServerNowMs()
         if (exp > 0 && (lastClockCalibrated || System.currentTimeMillis() > 1_700_000_000_000L) && estimatedNow > exp) {
             if (id.isNotEmpty()) sendAck(id, "rejected:expired", "expired")
             return
@@ -541,6 +540,23 @@ object CloudTunnelClient : TunnelListener {
         val base = Prefs.audioBaseUrl(app)
         if (base.isEmpty()) return ""
         return "$base${if (raw.startsWith("/")) raw else "/$raw"}"
+    }
+
+    private fun calibrateServerClock(srvTime: Long) {
+        if (srvTime > 1_700_000_000_000L) {
+            serverTimeAnchorMs = srvTime
+            elapsedAnchorMs = SystemClock.elapsedRealtime()
+            lastClockCalibrated = true
+        }
+    }
+
+    private fun estimatedServerNowMs(): Long {
+        val anchor = serverTimeAnchorMs
+        return if (lastClockCalibrated && anchor > 0L) {
+            anchor + (SystemClock.elapsedRealtime() - elapsedAnchorMs).coerceAtLeast(0L)
+        } else {
+            System.currentTimeMillis()
+        }
     }
 
     private fun sendAck(targetId: String, status: String, detail: String) {

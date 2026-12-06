@@ -46,10 +46,10 @@ object LocalAdbClient {
             "appops set $pkg GET_USAGE_STATS allow",
             "if [ \"\$(getprop ro.build.version.sdk)\" -ge 26 ]; then appops set $pkg REQUEST_INSTALL_PACKAGES allow; fi",
             "if [ \"\$(getprop ro.build.version.sdk)\" -ge 33 ]; then pm grant $pkg android.permission.POST_NOTIFICATIONS; fi",
-            "CUR_A11Y=\$(settings get secure enabled_accessibility_services); " +
+            "CUR_A11Y=\$(settings get secure enabled_accessibility_services | tr -d '\\r\\n'); " +
                 "SVC=\"$pkg/com.studyontv.tv.WatchAccessibilityService\"; " +
                 "case \":\$CUR_A11Y:\" in *\":\$SVC:\"*) ;; *) " +
-                "CLEAN=\$(echo \"\$CUR_A11Y\" | sed 's/null//g;s/^:*//;s/:*$//'); " +
+                "CLEAN=\$(printf '%s' \"\$CUR_A11Y\" | sed 's/null//g;s/^:*//;s/:*$//'); " +
                 "if [ -z \"\$CLEAN\" ]; then settings put secure enabled_accessibility_services \"\$SVC\"; " +
                 "else settings put secure enabled_accessibility_services \"\$CLEAN:\$SVC\"; fi ;; esac; " +
                 "settings put secure accessibility_enabled 1",
