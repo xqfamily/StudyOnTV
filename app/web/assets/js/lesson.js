@@ -120,7 +120,7 @@
   function showCloudToast(text, badge) {
     var box = $('cloudToastBanner');
     if (!box) return;
-    box.innerHTML = (badge === 'flower' ? '🌸 ' : '💬 ') + esc(text);
+    box.innerHTML = (badge === 'flower' ? '★ ' : '● ') + esc(text);
     box.className = 'cloud-toast-banner show';
     window.clearTimeout(st.toastTimer);
     st.toastTimer = window.setTimeout(function () { box.className = 'cloud-toast-banner'; }, 6000);
@@ -369,17 +369,17 @@
       if (st.storyFinished || (st.activeLine + 1 >= secsLen && hasEnQuiz)) {
         enEndHtml = '<div class="story-end-bar">' +
           (hasEnQuiz
-            ? '<button type="button" class="story-end-btn primary" id="btnEnQuiz">🎯 按 OK 进入英语小问答（' + lsn.quiz.length + ' 题）</button>'
+            ? '<button type="button" class="story-end-btn primary" id="btnEnQuiz">按 OK 进入英语小问答（' + lsn.quiz.length + ' 题）</button>'
             : '') +
-          '<button type="button" class="story-end-btn" id="btnEnReplay">🔁 重头再学</button>' +
+          '<button type="button" class="story-end-btn" id="btnEnReplay">↻ 重头再学</button>' +
         '</div>';
       }
       var imgHtml = enSec.image
         ? '<img class="en-card-img" src="' + esc(enSec.image) + '" alt="' + esc(enSec.word || '') + '" />'
-        : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:64px;">🔤</div>';
+        : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:900;color:#38bdf8;">ABC</div>';
       box.innerHTML =
         '<div class="lesson-head">' +
-          '<div class="lesson-pills"><span class="lesson-pill accent">🔤 英语单词图鉴</span>' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">英语单词图鉴</span>' +
           (enSec.topicZh ? '<span class="lesson-pill">' + esc(enSec.topicZh) + '</span>' : '') + '</div>' +
           '<div class="lesson-pills"><span class="lesson-pill accent">语速：' + speedLabel(st.readSpeed) + '</span>' +
           '<span class="lesson-pill">第 ' + (st.activeLine + 1) + ' / ' + Math.max(1, secsLen) + ' 词</span></div>' +
@@ -425,11 +425,11 @@
       var hasCanvasQuiz = !!(lsn.quiz && lsn.quiz.length);
       var canvasSafe = sanitizeCanvasHtml(lsn.html || '');
       var quizBtnHtml = hasCanvasQuiz
-        ? '<button type="button" class="story-end-btn primary" id="btnCanvasQuiz">🎯 按 → 进入随堂小问答（' + lsn.quiz.length + ' 题）</button>'
+        ? '<button type="button" class="story-end-btn primary" id="btnCanvasQuiz">按 → 进入随堂小问答（' + lsn.quiz.length + ' 题）</button>'
         : '';
       box.innerHTML =
         '<div class="lesson-head">' +
-          '<div class="lesson-pills"><span class="lesson-pill accent">🎨 AI 知识画布</span>' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">AI 知识画布</span>' +
           (lsn.subtitle ? '<span class="lesson-pill">' + esc(lsn.subtitle) + '</span>' : '') + '</div>' +
           '<div class="lesson-pills"><span class="lesson-pill accent">语速：' + speedLabel(st.readSpeed) + '</span></div>' +
         '</div>' +
@@ -462,14 +462,14 @@
       if (st.storyFinished) {
         endBarHtml = '<div class="story-end-bar">' +
           (hasQuiz
-            ? '<button type="button" class="story-end-btn primary" id="btnStoryQuiz">🎯 按 OK 进入故事小问答（' + lsn.quiz.length + ' 题）</button>' +
-              '<button type="button" class="story-end-btn" id="btnStoryReplay">🔁 按 ← 再听一遍</button>'
-            : '<button type="button" class="story-end-btn primary" id="btnStoryReplay">🔁 按 OK 再听一遍</button>') +
+            ? '<button type="button" class="story-end-btn primary" id="btnStoryQuiz">按 OK 进入故事小问答（' + lsn.quiz.length + ' 题）</button>' +
+              '<button type="button" class="story-end-btn" id="btnStoryReplay">↻ 按 ← 再听一遍</button>'
+            : '<button type="button" class="story-end-btn primary" id="btnStoryReplay">↻ 按 OK 再听一遍</button>') +
         '</div>';
       }
       box.innerHTML =
         '<div class="lesson-head">' +
-          '<div class="lesson-pills"><span class="lesson-pill accent">📚 指读绘本</span>' +
+          '<div class="lesson-pills"><span class="lesson-pill accent">指读绘本</span>' +
           (curSec.focusWord ? '<span class="lesson-pill">重点词：' + esc(curSec.focusWord) + '</span>' : '') + '</div>' +
           '<div class="lesson-pills"><span class="lesson-pill accent">语速：' + speedLabel(st.readSpeed) + '</span><span class="lesson-pill">拼音：' + pyLabels[st.pinyinLevel] + '</span></div>' +
         '</div>' +
@@ -522,23 +522,32 @@
         (lsn.image ? '<img src="' + esc(lsn.image) + '" style="max-height:130px;margin-bottom:12px;border-radius:10px;display:block;"/>' : '') +
         '<div>' + renderInlineRuby(lsn.noteRuby, lsn.note || '暂无更多讲解') + '</div></div>';
     } else {
-      var reciteBar = '';
-      if (st.viewTab === 2) {
-        var rItems = [];
-        for (var r = 0; r < reciteLabels.length; r++) {
-          rItems.push('<span class="recite-step ' + (st.reciteLevel === r ? 'active' : '') + '">' + reciteLabels[r] + '</span>');
+      var isHeroImageMode = !!(lsn.image && lsn.mode === 'text' && st.viewTab === 0);
+      if (isHeroImageMode) {
+        var capText = (secs[0] && (secs[0].plain || secs[0].text)) || lsn.title || '';
+        mainHtml = '<div class="lesson-hero-stage">' +
+          '<div class="lesson-hero-frame"><img class="lesson-hero-img" src="' + esc(lsn.image) + '" alt="' + esc(lsn.title || '') + '" /></div>' +
+          (capText && capText !== lsn.title ? '<div class="lesson-hero-caption">' + esc(capText) + '</div>' : '') +
+        '</div>';
+      } else {
+        var reciteBar = '';
+        if (st.viewTab === 2) {
+          var rItems = [];
+          for (var r = 0; r < reciteLabels.length; r++) {
+            rItems.push('<span class="recite-step ' + (st.reciteLevel === r ? 'active' : '') + '">' + reciteLabels[r] + '</span>');
+          }
+          reciteBar = '<div class="recite-bar">' + rItems.join('') + '</div>';
         }
-        reciteBar = '<div class="recite-bar">' + rItems.join('') + '</div>';
+        var linesHtml = [];
+        for (var j = 0; j < secs.length; j++) {
+          var isAct = (j === st.activeLine);
+          linesHtml.push('<div class="lesson-line-card ' + (isAct ? 'active' : '') + '" data-line="' + j + '">' + renderSectionTokens(secs[j], j) + '</div>');
+        }
+        mainHtml = reciteBar + linesHtml.join('');
       }
-      var linesHtml = [];
-      var secs = lsn.sections || [];
-      for (var j = 0; j < secs.length; j++) {
-        var isAct = (j === st.activeLine);
-        linesHtml.push('<div class="lesson-line-card ' + (isAct ? 'active' : '') + '" data-line="' + j + '">' + renderSectionTokens(secs[j], j) + '</div>');
-      }
-      mainHtml = reciteBar + linesHtml.join('');
     }
 
+    var hideSide = (lsn.mode === 'math') || !!(lsn.image && lsn.mode === 'text' && st.viewTab === 0);
     var sideHtml = '<div class="lesson-side">' +
       '<div class="lesson-side-item ' + (st.viewTab === 0 ? 'active' : '') + '">• 原文</div>' +
       '<div class="lesson-side-item ' + (st.viewTab === 1 ? 'active' : '') + '">• 讲解</div>' +
@@ -555,7 +564,7 @@
       '</div>' +
       '<h1 class="lesson-title">' + (lsn.titleRuby ? renderInlineRuby(lsn.titleRuby, lsn.title) : esc(lsn.title || '')) + '</h1>' +
       '<div class="lesson-subtitle">' + esc(lsn.subtitle || '') + '</div>' +
-      '<div class="lesson-body"><div class="lesson-main">' + mainHtml + '</div>' + (lsn.mode !== 'math' ? sideHtml : '') + '</div>' +
+      '<div class="lesson-body"><div class="lesson-main">' + mainHtml + '</div>' + (!hideSide ? sideHtml : '') + '</div>' +
       '<div class="lesson-foot">' +
         '<div class="hint"><span class="kbd">↑↓</span><span class="hint-text">换句</span><span class="kbd">OK</span><span class="hint-text">' + (lsn.mode === 'math' ? '下一步' : (st.viewTab === 2 ? '揭示/核对' : '朗读')) + '</span><span class="kbd">←→</span><span class="hint-text">原文·讲解·背诵</span><span class="kbd">菜单</span><span class="hint-text">拼音档位</span><span class="kbd">返回</span><span class="hint-text">退出</span></div>' +
         '<div class="lesson-pill">第 ' + (st.activeLine + 1) + ' / ' + Math.max(1, secsLen) + ' 句</div>' +
@@ -681,7 +690,7 @@
       '<h1 class="lesson-title">听一听，写在本子上</h1>' +
       '<div class="lesson-subtitle">每个词读两遍，写完坐端正等下一个</div>' +
       '<div class="dict-stage">' +
-        '<div><div style="font-size:28px;font-weight:900;color:#fbbf24;text-align:center;">🔊 第 ' + st.dictRound + ' 遍</div></div>' +
+        '<div><div style="font-size:28px;font-weight:900;color:#fbbf24;text-align:center;">第 ' + st.dictRound + ' 遍</div></div>' +
         '<div class="dict-slots">' + slots.join('') + '</div>' +
         '<div class="dict-ring">' + st.dictSeconds + '</div>' +
       '</div>' +
@@ -835,6 +844,10 @@
           digitsEl.innerHTML = data.code.split('').map(function (c) { return '<div class="cloud-pair-digit">' + esc(c) + '</div>'; }).join('');
         }
         if ($('pairTitle')) $('pairTitle').textContent = '扫码连接云端';
+        if ($('pairSteps')) {
+          var firstLi = $('pairSteps').querySelector('li');
+          if (firstLi) firstLi.innerHTML = '<b>1</b>手机任意网络（WiFi / 4G / 5G）扫码均可绑定';
+        }
         if ($('pairUrl')) $('pairUrl').textContent = data.pairUrl || '';
         if (window.qrcode && data.pairUrl) {
           var qr = window.qrcode(0, 'M'); qr.addData(data.pairUrl); qr.make();
@@ -845,7 +858,7 @@
           apiReq('GET', '/api/pair/status?code=' + encodeURIComponent(st.pairCode), null, function (pe, pd) {
             if (!pe && pd && pd.status === 'bound') {
               window.clearInterval(st.pairTimer);
-              if (statusEl) statusEl.textContent = '✅ 已成功绑定到「' + (pd.familyName || '我的家庭') + '」！';
+              if (statusEl) statusEl.textContent = '✓ 已成功绑定到「' + (pd.familyName || '我的家庭') + '」！';
               showCloudToast('云端连接成功！现在可以用手机随时推屏教学', 'flower');
             }
           });
