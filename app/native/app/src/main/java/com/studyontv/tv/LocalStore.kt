@@ -521,6 +521,12 @@ class LocalStore(context: Context, databaseName: String = "studyontv.db") : SQLi
             require(value in 0..30) { "自动下一题需要为 0–30 秒，0 表示手动" }
             next.put("autoNextSeconds", value)
         }
+        for (key in listOf("quietStart", "quietEnd")) if (input.has(key)) {
+            val v = input.optString(key).trim()
+            if (v.isEmpty() || TimePointsMath.minutes(v) != null) next.put(key, v)
+        }
+        if (input.has("pushRewardMaxOnce")) next.put("pushRewardMaxOnce", input.optInt("pushRewardMaxOnce", 0).coerceIn(0, 60))
+        if (input.has("pushRewardMaxDaily")) next.put("pushRewardMaxDaily", input.optInt("pushRewardMaxDaily", 0).coerceIn(0, 120))
         if (input.has("difficultyRewards")) {
             val rewards = input.getJSONObject("difficultyRewards")
             for (star in 1..5) {

@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
-  var toastTimer, nextTimer, autoAudioTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
     try { if (bridge && typeof bridge[name] === 'function') return bridge[name].apply(bridge, args || []); } catch (e) {}
@@ -172,6 +172,7 @@
     var qLength = qTextClean.length;
     $('qText').className = 'question' + (qLength > 120 ? ' longer' : qLength > 56 ? ' long' : '');
     window.clearTimeout(autoAudioTimer);
+    window.clearTimeout(optAudioTimer);
     nativeCall('stopReading');
     rememberTtsBase(item);
     var stemUrl = buildStemTtsUrl(item, qTextClean);
@@ -361,6 +362,7 @@
         var nextInfo = seqStepAudioUrls(item, nextStep, 2);
         var expectRoundId = item.id;
         window.clearTimeout(autoAudioTimer);
+    window.clearTimeout(optAudioTimer);
         autoAudioTimer = window.setTimeout(function () {
           if (!state.round || !state.round.question || state.round.question.id !== expectRoundId || state.feedback) return;
           if (nextInfo.urls.length) playUrlQueue(nextInfo.urls);
@@ -380,6 +382,7 @@
       var curInfo = seqStepAudioUrls(item, curStep, 2);
       var expectErrId = item.id;
       window.clearTimeout(autoAudioTimer);
+    window.clearTimeout(optAudioTimer);
       autoAudioTimer = window.setTimeout(function () {
         if (!state.round || !state.round.question || state.round.question.id !== expectErrId || state.feedback) return;
         var wrongUrl = buildTtsUrl('不是 ' + picked + '，再听一遍');
@@ -653,10 +656,35 @@
     }
     if (r.top < 0) window.scrollBy(0, r.top - 24); else if (r.bottom > h) window.scrollBy(0, r.bottom - h + 24);
   }
-  function setFocus(index) {
+  function scheduleOptionAudio(el) {
+    window.clearTimeout(optAudioTimer);
+    if (!el || !el.hasAttribute('data-opt') || state.feedback) return;
+    var q = state.round && state.round.question;
+    if (!q || !q.optionAudioMap || !q.a) return;
+    var optIdx = +el.getAttribute('data-opt');
+    var rawOpt = q.a[optIdx];
+    var url = rawOpt != null ? q.optionAudioMap[String(rawOpt)] : '';
+    if (!url || !/^https?:\/\//.test(url)) return;
+    // 先立即掐断旧选项语音，停稳 350ms 后再播报当前聚焦选项，快速连按不打架
+    nativeCall('stopReading');
+    optAudioTimer = window.setTimeout(function () {
+      if (state.feedback) return;
+      var curQ = state.round && state.round.question;
+      if (!curQ || curQ.id !== q.id) return;
+      if (!el.classList.contains('focused')) return;
+      playUrlQueue([url]);
+    }, 350);
+  }
+  function setFocus(index, byUser) {
     var list = focusables();
     all('.focused').forEach(function (el) { el.classList.remove('focused'); });
-    if (list[index]) { list[index].classList.add('focused'); reveal(list[index]); state.focusKey = focusKey(list[index]); }
+    if (list[index]) {
+      list[index].classList.add('focused');
+      reveal(list[index]);
+      state.focusKey = focusKey(list[index]);
+      if (byUser) scheduleOptionAudio(list[index]);
+      else window.clearTimeout(optAudioTimer);
+    }
   }
   function focusKey(el) { return el.getAttribute('data-opt') !== null ? 'opt' + el.getAttribute('data-opt') : el.getAttribute('data-action') || el.id || ''; }
   function focusDefault() {
@@ -682,10 +710,11 @@
       var secondary = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
       if (primary > 8 && primary + secondary * 1.8 < score) { score = primary + secondary * 1.8; best = i; }
     });
-    if (best >= 0) { setFocus(best); return true; }
+    if (best >= 0) { setFocus(best, true); return true; }
     return false;
   }
   function activate(el) {
+    window.clearTimeout(optAudioTimer);
     if (!el) el = document.querySelector('.screen.active .focused') || document.querySelector('.focused');
     if (!el) return;
     if (el.hasAttribute('data-opt')) return choose(+el.getAttribute('data-opt'));
@@ -890,6 +919,7 @@
   function speakFeedbackResult(right, title, item, result, written) {
     rememberTtsBase(item);
     window.clearTimeout(autoAudioTimer);
+    window.clearTimeout(optAudioTimer);
     nativeCall('stopReading');
     var isMath = !!(item && item.subject === '数学');
     var speech = '';

@@ -31,6 +31,7 @@
     pqIndex: 0,
     pqFirstCorrect: 0,
     pqTriedCurrent: false,
+    pqOptAudioTimer: 0,
     pairTimer: 0,
     pairCode: ''
   };
@@ -75,6 +76,7 @@
     window.clearTimeout(st.eyeTimer);
     window.clearInterval(st.dictTimer);
     window.clearInterval(st.pairTimer);
+    window.clearTimeout(st.pqOptAudioTimer);
   }
 
   function showScreen(name) {
@@ -820,6 +822,7 @@
     var btns = document.querySelectorAll('#qOptions [data-pq-opt]');
     for (var b = 0; b < btns.length; b++) {
       btns[b].onclick = function () {
+        window.clearTimeout(st.pqOptAudioTimer);
         var idx = +this.getAttribute('data-pq-opt');
         if (idx === item.k) {
           if (!st.pqTriedCurrent) st.pqFirstCorrect++;
@@ -895,6 +898,24 @@
     for (var j = 0; j < list.length; j++) list[j].classList.remove('focused');
     list[next].classList.add('focused');
     try { list[next].focus(); } catch (e) {}
+    // 白名单语义理解随堂小测：切焦点停稳 350ms 自动朗读选项，连按滑过立刻掐断
+    window.clearTimeout(st.pqOptAudioTimer);
+    var pq = st.pushQuiz;
+    var curItem = pq && pq.items && pq.items[st.pqIndex];
+    var optAttr = list[next].getAttribute('data-pq-opt');
+    if (curItem && curItem.optionAudioMap && optAttr !== null && curItem.a) {
+      var optKey = String(curItem.a[+optAttr] || '');
+      var optUrl = curItem.optionAudioMap[optKey] || '';
+      if (optUrl && /^https?:\/\//.test(optUrl)) {
+        nativeCall('stopReading');
+        var snapIdx = st.pqIndex;
+        st.pqOptAudioTimer = window.setTimeout(function () {
+          if (st.mode !== 'push-quiz' || st.pqIndex !== snapIdx) return;
+          if (!list[next].classList.contains('focused')) return;
+          playLessonAudio(optUrl, '');
+        }, 350);
+      }
+    }
     return true;
   }
 
