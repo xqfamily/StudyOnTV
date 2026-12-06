@@ -177,6 +177,11 @@ object SpeechReader {
             connectTimeout = 8000
             readTimeout = 15000
             instanceFollowRedirects = true
+            val origin = Prefs.cloudOrigin(app).trimEnd('/')
+            if (origin.isNotEmpty() && rawUrl.startsWith(origin) && Prefs.isCloudPaired(app)) {
+                setRequestProperty("X-Sotv-Device", Prefs.ensureDeviceId(app))
+                setRequestProperty("Authorization", "Bearer ${Prefs.ensureDeviceSecret(app)}")
+            }
         }
         try {
             val code = conn.responseCode
@@ -408,6 +413,15 @@ object SpeechReader {
     private fun speakSystem(context: Context, text: String, language: String, request: Int, mode: String, speed: Float = 1.0f) {
         val engine = system
         if (engine == null) {
+            // 小米电视等设备未内置系统 TTS 引擎时，若已配对云端则自动回落云端 MiMo 语音
+            val app = context.applicationContext
+            val origin = Prefs.cloudOrigin(app).trimEnd('/')
+            if (origin.isNotEmpty() && Prefs.isCloudPaired(app)) {
+                val cloudUrl = "$origin/ziyin/tv/tts.mp3?text=${URLEncoder.encode(text.take(260), "UTF-8")}"
+                Diag.info("Speech", "system TTS unavailable, falling back to cloud MiMo TTS")
+                playAudioItem(app, listOf(cloudUrl), 0, request, speed)
+                return
+            }
             notify(false, mode, "engine-unavailable", language, "", false, "系统语音不可用，无法朗读")
             return
         }

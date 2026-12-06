@@ -851,9 +851,24 @@
       }
     }
   }
+  var PUBLIC_SAFE_TTS = {
+    '答对啦！': 1, '答对啦，真棒！': 1, '答错了，再仔细看看解析吧。': 1, '答错了，再仔细看看吧。': 1
+  };
+  function isPublicSafeTts(text) {
+    if (!text) return false;
+    var t = String(text).replace(/^\s+|\s+$/g, '');
+    if (PUBLIC_SAFE_TTS[t]) return true;
+    return /^连续答对 \d{1,2} 题！$/.test(t);
+  }
+  function isLocalTtsBase(base) {
+    return /^https?:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|localhost[:/])/i.test(base || '');
+  }
   function buildTtsUrl(text) {
     if (!state.ttsBase || !text) return '';
-    return state.ttsBase + '?text=' + encodeURIComponent(String(text).slice(0, 260));
+    var t = String(text).slice(0, 260);
+    // 公网模式 /ziyin/tv/tts.mp3 要求 sig 签名，前端未持密钥时不发必 403 的裸动态请求（白名单鼓励语除外）
+    if (!isLocalTtsBase(state.ttsBase) && !isPublicSafeTts(t)) return '';
+    return state.ttsBase + '?text=' + encodeURIComponent(t);
   }
   function toSpokenText(raw, isMath) {
     var s = window.SOTV_KID ? window.SOTV_KID.stripTokenText(raw) : String(raw || '');
@@ -878,6 +893,7 @@
     nativeCall('stopReading');
     var isMath = !!(item && item.subject === '数学');
     var speech = '';
+    var signedUrl = '';
     if (right) {
       if (item && item.type === 'pinyin_seq') {
         if (item.completeAudio && /^https?:\/\//.test(item.completeAudio)) {
@@ -888,8 +904,14 @@
       } else {
         var praise = (title && title.indexOf('连续答对') >= 0) ? title : '答对啦！';
         speech = praise;
+        if (praise === '答对啦！' && item && item.rightAudio && /^https?:\/\//.test(item.rightAudio)) {
+          signedUrl = item.rightAudio;
+        }
       }
     } else {
+      if (item && item.wrongAudio && /^https?:\/\//.test(item.wrongAudio)) {
+        signedUrl = item.wrongAudio;
+      }
       var letterPart = '';
       if (written) {
         letterPart = result.answerText ? ('正确答案是 ' + toSpokenText(result.answerText, isMath) + '。') : '';
@@ -908,7 +930,7 @@
       var tipClean = result.tip ? toSpokenText(result.tip, isMath) : '';
       speech = '答错了，' + letterPart + (tipClean ? tipClean : '');
     }
-    var url = buildTtsUrl(speech);
+    var url = signedUrl || buildTtsUrl(speech) || (!right ? buildTtsUrl('答错了，再仔细看看解析吧。') : buildTtsUrl('答对啦！'));
     autoAudioTimer = window.setTimeout(function () {
       if (!state.feedback) return;
       if (url) playUrlQueue([url]);
