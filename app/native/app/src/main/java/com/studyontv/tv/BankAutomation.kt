@@ -150,7 +150,18 @@ object BankAutomation {
             }
             store.deleteQuestions(old.filter { it !in keep })
             db.setTransactionSuccessful()
-            return items.length()
         } finally { db.endTransaction() }
+        // 首次成功同步家庭云端专属题库后，若家长尚未手动指定题库范围，默认切到云端题库，避免混入三年级内置默认题
+        val srcName = source.getString("name")
+        if (items.length() > 0 && srcName.startsWith("云端同步·")) {
+            try {
+                val cfg = store.config()
+                val curBanks = cfg.optJSONArray("quizBanks")
+                if (curBanks == null || curBanks.length() == 0) {
+                    store.saveConfig(cfg.put("quizBanks", JSONArray().put("远程·$srcName")))
+                }
+            } catch (_: Throwable) { }
+        }
+        return items.length()
     }
 }
