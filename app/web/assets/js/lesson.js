@@ -32,6 +32,9 @@
     pqFirstCorrect: 0,
     pqTriedCurrent: false,
     pqOptAudioTimer: 0,
+    pointIndex: 0,
+    pointPinyinMode: 0, // 0=全显拼音, 1=仅当前字显拼音, 2=全隐考认字
+    pointAudioTimer: 0,
     pairTimer: 0,
     pairCode: ''
   };
@@ -77,6 +80,7 @@
     window.clearInterval(st.dictTimer);
     window.clearInterval(st.pairTimer);
     window.clearTimeout(st.pqOptAudioTimer);
+    window.clearTimeout(st.pointAudioTimer);
   }
 
   function showScreen(name) {
@@ -356,11 +360,211 @@
     return s;
   }
 
+  /* ---------- 汉字注音逐字点读板（遥控器 ←→ 逐字移动并朗读） ---------- */
+  function getPointCjkList(lsn) {
+    var raw = (lsn && lsn.chars) || [];
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      if (raw[i] && raw[i].isCjk) out.push(raw[i]);
+    }
+    return out;
+  }
+
+  function renderPointPinyinHtml(py) {
+    if (!py) return '&nbsp;';
+    if (window.SOTV_KID && window.SOTV_KID.renderPinyinHtml) {
+      return window.SOTV_KID.renderPinyinHtml(py);
+    }
+    return esc(py);
+  }
+
+  function playPointCharAudio(immediate) {
+    window.clearTimeout(st.pointAudioTimer);
+    var lsn = st.lesson;
+    if (!lsn || lsn.mode !== 'point_read') return;
+    var cjkList = getPointCjkList(lsn);
+    var cur = cjkList[st.pointIndex];
+    if (!cur) return;
+    nativeCall('stopReading');
+    var targetIdx = st.pointIndex;
+    function fire() {
+      if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'point_read' || st.pointIndex !== targetIdx) return;
+      if (cur.audio && /^https?:\/\//.test(cur.audio)) {
+        playLessonAudio(cur.audio, cur.ch || '');
+      } else if (cur.ch) {
+        playLessonAudio('', cur.ch);
+      }
+    }
+    if (immediate) fire();
+    else st.pointAudioTimer = window.setTimeout(fire, 180);
+  }
+
+  function syncPointHighlight() {
+    var lsn = st.lesson;
+    if (!lsn || lsn.mode !== 'point_read') return;
+    var cjkList = getPointCjkList(lsn);
+    var total = cjkList.length;
+    if (!total) return;
+    if (st.pointIndex < 0) st.pointIndex = 0;
+    if (st.pointIndex >= total) st.pointIndex = total - 1;
+    var cur = cjkList[st.pointIndex];
+
+    var cells = document.querySelectorAll('#pointReadGrid .point-cell');
+    var activeEl = null;
+    for (var i = 0; i < cells.length; i++) {
+      var idx = +cells[i].getAttribute('data-cjk-idx');
+      var isAct = (idx === st.pointIndex);
+      if (isAct) {
+        cells[i].classList.add('active');
+        activeEl = cells[i];
+      } else {
+        cells[i].classList.remove('active');
+      }
+      var pyEl = cells[i].querySelector('.point-py');
+      if (pyEl) {
+        var hidePy = (st.pointPinyinMode === 2) || (st.pointPinyinMode === 1 && !isAct);
+        if (hidePy) pyEl.classList.add('py-hidden');
+        else pyEl.classList.remove('py-hidden');
+      }
+    }
+    if (activeEl && activeEl.scrollIntoView) {
+      try { activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {
+        try { activeEl.scrollIntoView(false); } catch (e2) {}
+      }
+    }
+    var prog = $('pointProgressPill');
+    if (prog) prog.textContent = '第 ' + (st.pointIndex + 1) + ' / ' + total + ' 字';
+    var modePill = $('pointPyModePill');
+    var pyModeNames = ['拼音：全显示', '拼音：仅当前字', '拼音：已隐藏'];
+    if (modePill) modePill.textContent = pyModeNames[st.pointPinyinMode] || '拼音：全显示';
+    var fCh = $('pointFocusChar');
+    if (fCh) fCh.textContent = cur.ch || '';
+    var fPy = $('pointFocusPy');
+    if (fPy) {
+      if (st.pointPinyinMode === 2) {
+        fPy.innerHTML = '<span style="color:#94a3b8;font-size:18px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>';
+      } else {
+        fPy.innerHTML = renderPointPinyinHtml(cur.py || '');
+      }
+    }
+  }
+
+  function movePointVertical(dir) {
+    var cells = document.querySelectorAll('#pointReadGrid .point-cell');
+    if (!cells || !cells.length) return;
+    var curEl = null;
+    for (var i = 0; i < cells.length; i++) {
+      if (+cells[i].getAttribute('data-cjk-idx') === st.pointIndex) { curEl = cells[i]; break; }
+    }
+    if (!curEl) return;
+    var cr = curEl.getBoundingClientRect();
+    var cx = cr.left + cr.width / 2;
+    var cy = cr.top + cr.height / 2;
+    var bestIdx = -1;
+    var bestScore = 1e12;
+    for (var j = 0; j < cells.length; j++) {
+      var idx = +cells[j].getAttribute('data-cjk-idx');
+      if (idx === st.pointIndex) continue;
+      var r = cells[j].getBoundingClientRect();
+      var dy = (r.top + r.height / 2) - cy;
+      if (dir === 'down' && dy <= 16) continue;
+      if (dir === 'up' && dy >= -16) continue;
+      var absDy = Math.abs(dy);
+      var absDx = Math.abs((r.left + r.width / 2) - cx);
+      // 优先找相邻行的水平最近汉字
+      var score = absDy * 2.2 + absDx;
+      if (score < bestScore) { bestScore = score; bestIdx = idx; }
+    }
+    if (bestIdx >= 0) {
+      st.pointIndex = bestIdx;
+      syncPointHighlight();
+      playPointCharAudio(false);
+    }
+  }
+
+  function renderPointRead(box, lsn) {
+    var raw = lsn.chars || [];
+    var cjkList = getPointCjkList(lsn);
+    var total = cjkList.length;
+    if (st.pointIndex >= total) st.pointIndex = 0;
+    var cur = cjkList[st.pointIndex] || { ch: '', py: '' };
+    var densityCls = total <= 12 ? 'size-lg' : (total <= 36 ? 'size-md' : 'size-sm');
+    var pyModeNames = ['拼音：全显示', '拼音：仅当前字', '拼音：已隐藏'];
+
+    var gridHtml = [];
+    var cjkIdx = 0;
+    for (var i = 0; i < raw.length; i++) {
+      var item = raw[i];
+      if (!item) continue;
+      if (item.isBreak) {
+        gridHtml.push('<div class="point-break"></div>');
+        continue;
+      }
+      if (!item.isCjk) {
+        if (item.ch && item.ch.replace(/\s+/g, '')) {
+          gridHtml.push('<span class="point-punc">' + esc(item.ch) + '</span>');
+        }
+        continue;
+      }
+      var isAct = (cjkIdx === st.pointIndex);
+      var hidePy = (st.pointPinyinMode === 2) || (st.pointPinyinMode === 1 && !isAct);
+      gridHtml.push(
+        '<div class="point-cell ' + (isAct ? 'active' : '') + '" data-cjk-idx="' + cjkIdx + '">' +
+          '<div class="point-py' + (hidePy ? ' py-hidden' : '') + '">' + renderPointPinyinHtml(item.py || '') + '</div>' +
+          '<div class="point-hz sotv-tian">' + esc(item.ch) + '</div>' +
+        '</div>'
+      );
+      cjkIdx++;
+    }
+
+    box.innerHTML =
+      '<div class="lesson-head">' +
+        '<div class="lesson-pills"><span class="lesson-pill accent">汉字注音点读</span>' +
+        '<span class="lesson-pill" id="pointPyModePill">' + pyModeNames[st.pointPinyinMode] + '</span></div>' +
+        '<div class="lesson-pills"><span class="lesson-pill accent" id="pointProgressPill">第 ' + (total ? (st.pointIndex + 1) : 0) + ' / ' + total + ' 字</span></div>' +
+      '</div>' +
+      '<div class="point-focus-bar">' +
+        '<div class="point-focus-tile sotv-tian" id="pointFocusChar">' + esc(cur.ch || '') + '</div>' +
+        '<div class="point-focus-info">' +
+          '<div class="point-focus-py" id="pointFocusPy">' +
+            (st.pointPinyinMode === 2 ? '<span style="color:#94a3b8;font-size:18px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>' : renderPointPinyinHtml(cur.py || '')) +
+          '</div>' +
+          '<div class="point-focus-sub">' + esc(lsn.title || '汉字注音点读') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="point-stage">' +
+        '<div class="point-grid ' + densityCls + '" id="pointReadGrid">' + gridHtml.join('') + '</div>' +
+      '</div>' +
+      '<div class="lesson-foot">' +
+        '<div class="hint">' +
+          '<span class="kbd">←→</span><span class="hint-text">逐字朗读</span>' +
+          '<span class="kbd">↑↓</span><span class="hint-text">换行跳字</span>' +
+          '<span class="kbd">OK</span><span class="hint-text">重读此字</span>' +
+          '<span class="kbd">菜单</span><span class="hint-text">拼音显隐</span>' +
+          '<span class="kbd">返回</span><span class="hint-text">退出</span>' +
+        '</div>' +
+        '<div class="lesson-pill">逐字点读</div>' +
+      '</div>';
+
+    var cells = document.querySelectorAll('#pointReadGrid .point-cell');
+    for (var k = 0; k < cells.length; k++) {
+      cells[k].onclick = function () {
+        st.pointIndex = +this.getAttribute('data-cjk-idx');
+        syncPointHighlight();
+        playPointCharAudio(true);
+      };
+    }
+  }
+
   function renderLesson() {
     var box = $('lessonContainer');
     var lsn = st.lesson;
     if (!box || !lsn) return;
-    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本', html: 'AI 知识画布', english: '英语单词图鉴' }[lsn.mode] || '教学板';
+    if (lsn.mode === 'point_read') {
+      renderPointRead(box, lsn);
+      return;
+    }
+    var modeLabel = { poem: '古诗', text: '课文', 'char': '生字', math: '数学讲解', story: '指读故事绘本', html: 'AI 知识画布', english: '英语单词图鉴', point_read: '汉字注音点读' }[lsn.mode] || '教学板';
     var pyLabels = ['全注音', '仅生字', '无注音'];
     var reciteLabels = ['1.全文+拼音', '2.去拼音', '3.隐后半句', '4.留首字', '5.只留标题'];
 
@@ -660,8 +864,12 @@
       st.activeLine = 0;
       st.stepIndex = 0;
       st.revealedLines = {};
+      st.pointIndex = 0;
+      st.pointPinyinMode = 0;
       renderLesson();
-      if (st.runMode === 'auto') scheduleAutoAdvance();
+      if (st.lesson.mode === 'point_read') {
+        playPointCharAudio(true);
+      } else if (st.runMode === 'auto') scheduleAutoAdvance();
       else speakActiveLine();
     });
   }
@@ -957,6 +1165,40 @@
     var steps = st.lesson.steps || [];
 
     if (action === 'back') { exitToNormal(); return true; }
+    if (st.lesson.mode === 'point_read') {
+      var prList = getPointCjkList(st.lesson);
+      if (!prList.length) return true;
+      if (action === 'left') {
+        if (st.pointIndex > 0) {
+          st.pointIndex--;
+          syncPointHighlight();
+          playPointCharAudio(false);
+        }
+        return true;
+      }
+      if (action === 'right') {
+        if (st.pointIndex + 1 < prList.length) {
+          st.pointIndex++;
+          syncPointHighlight();
+          playPointCharAudio(false);
+        }
+        return true;
+      }
+      if (action === 'up' || action === 'down') {
+        movePointVertical(action);
+        return true;
+      }
+      if (action === 'ok') {
+        playPointCharAudio(true);
+        return true;
+      }
+      if (action === 'menu') {
+        st.pointPinyinMode = (st.pointPinyinMode + 1) % 3;
+        syncPointHighlight();
+        return true;
+      }
+      return true;
+    }
     if (st.lesson.mode === 'html') {
       var stg = $('htmlCanvasStage');
       if (action === 'up') { if (stg) stg.scrollTop = Math.max(0, stg.scrollTop - 150); return true; }
@@ -1081,9 +1323,9 @@
     }
     if (action === 'lesson_ctrl') {
       var act = payload.action;
-      var isStory = !!(st.lesson && (st.lesson.mode === 'story' || st.lesson.mode === 'english'));
-      if (act === 'prev_section') handleKey(isStory ? 'left' : 'up');
-      else if (act === 'next_section') handleKey(isStory ? 'right' : 'down');
+      var isHoriz = !!(st.lesson && (st.lesson.mode === 'story' || st.lesson.mode === 'english' || st.lesson.mode === 'point_read'));
+      if (act === 'prev_section') handleKey(isHoriz ? 'left' : 'up');
+      else if (act === 'next_section') handleKey(isHoriz ? 'right' : 'down');
       else if (act === 'play') handleKey('ok');
       else if (act === 'speed') cycleReadSpeed();
       else if (act === 'recite_level') { st.viewTab = 2; st.reciteLevel = (st.reciteLevel + 1) % 5; renderLesson(); }
