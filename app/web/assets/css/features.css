@@ -582,7 +582,7 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 .en-ex-zh { font-size: 18px; color: #cbd5e1; margin-top: 6px; line-height: 1.35; }
 .en-attr-note { font-size: 12px; color: #64748b; text-align: right; margin-top: 8px; }
 
-/* 汉字注音逐字点读板（兼容 Android 6 Chrome 66 Flex 布局，无 gap 依赖） */
+/* 汉字注音逐字点读板 · ADHD 专注友好版（兼容 Android 6 Chrome 66 Flex 布局，无 gap 依赖） */
 .point-focus-bar {
   display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
   -webkit-justify-content: center; justify-content: center;
@@ -592,12 +592,39 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 }
 .point-focus-tile {
   font-size: 42px; min-width: 62px; width: 62px; height: 62px; line-height: 62px;
-  margin-right: 18px; color: #fde047; border-color: #f59e0b; background-color: rgba(245, 158, 11, 0.18);
+  margin-right: 16px; color: #fde047; border-color: #f59e0b; background-color: rgba(245, 158, 11, 0.18);
   -webkit-flex-shrink: 0; flex-shrink: 0;
 }
-.point-focus-info { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-width: 140px; }
+.point-focus-info { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-width: 150px; margin-right: 18px; }
 .point-focus-py { font-size: 30px; font-weight: 900; line-height: 1.15; min-height: 36px; }
-.point-focus-sub { font-size: 14px; color: #94a3b8; margin-top: 3px; }
+.point-focus-py .sotv-py { font-size: inherit; line-height: inherit; }
+.point-focus-sub { font-size: 14px; color: #94a3b8; margin-top: 3px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.point-word-tag {
+  display: inline-block; padding: 1px 8px; border-radius: 999px;
+  background: rgba(245, 158, 11, 0.24); color: #fde68a; font-weight: 800; margin-right: 8px;
+}
+.point-word-tip { color: #94a3b8; font-size: 13px; }
+.point-prog-wrap {
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center;
+  min-width: 148px; padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+.point-prog-label { font-size: 13px; font-weight: 800; color: #cbd5e1; margin-bottom: 6px; text-align: right; }
+.point-prog-track {
+  width: 148px; height: 10px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+.point-prog-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #34d399, #fbbf24);
+  -webkit-transition: width 0.22s ease; transition: width 0.22s ease;
+}
+.point-done-badge {
+  display: none; padding: 3px 12px; border-radius: 999px;
+  background: rgba(52, 211, 153, 0.22); border: 1.5px solid #34d399;
+  color: #6ee7b7; font-size: 13px; font-weight: 900; margin-left: 6px;
+}
+.point-done-badge.show { display: inline-block; }
 .point-stage {
   -webkit-flex: 1; flex: 1; min-height: 0; width: 100%; overflow-y: auto;
   display: -webkit-flex; display: flex; -webkit-align-items: flex-start; align-items: flex-start;
@@ -609,18 +636,46 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
   -webkit-justify-content: center; justify-content: center; -webkit-align-items: flex-end; align-items: flex-end;
 }
-.point-break { -webkit-flex-basis: 100%; flex-basis: 100%; width: 100%; height: 4px; }
+.point-break { -webkit-flex-basis: 100%; flex-basis: 100%; width: 100%; height: 6px; }
+.point-space { display: inline-block; width: 16px; height: 1px; }
 .point-punc { font-size: 30px; color: #94a3b8; margin: 0 4px 12px; line-height: 1; }
+.point-word-group {
+  display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: flex-end; align-items: flex-end;
+  margin: 5px 10px; padding: 4px 6px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(148, 163, 184, 0.22);
+  -webkit-transition: opacity 0.16s ease, border-color 0.16s ease, background 0.16s ease, -webkit-transform 0.16s ease;
+  transition: opacity 0.16s ease, border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.point-word-group .point-cell { margin: 2px 3px; }
+.point-word-group.word-active {
+  background: rgba(245, 158, 11, 0.09); border-color: rgba(245, 158, 11, 0.55);
+}
+.point-word-group.word-speaking {
+  background: rgba(52, 211, 153, 0.18); border-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28);
+  -webkit-transform: scale(1.04); transform: scale(1.04);
+}
 .point-cell {
+  position: relative;
   display: -webkit-inline-flex; display: inline-flex; -webkit-flex-direction: column; flex-direction: column;
   -webkit-align-items: center; align-items: center;
   margin: 6px 7px; padding: 6px 8px 8px; border-radius: 14px;
   border: 2px solid transparent; background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
-  -webkit-transition: -webkit-transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  -webkit-transition: -webkit-transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, opacity 0.16s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, opacity 0.16s ease;
 }
+.point-done-dot {
+  display: none; position: absolute; right: 4px; bottom: 4px;
+  width: 15px; height: 15px; line-height: 15px; text-align: center;
+  border-radius: 50%; background: rgba(16, 185, 129, 0.92); color: #052e16;
+  font-size: 10px; font-weight: 900; pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.point-cell.visited .point-done-dot { display: block; }
+.point-cell.visited .point-hz { border-color: rgba(52, 211, 153, 0.45); }
 .point-cell .point-py { min-height: 24px; line-height: 1.15; margin-bottom: 4px; font-size: 20px; font-weight: 800; }
+.point-cell .point-py .sotv-py { font-size: inherit; line-height: inherit; }
 .point-cell .point-py.py-hidden { visibility: hidden; }
 .point-cell .point-hz { font-size: 42px; min-width: 62px; width: 62px; height: 62px; line-height: 62px; color: #e2e8f0; }
 .point-grid.size-lg .point-cell .point-py { font-size: 24px; min-height: 28px; }
@@ -628,10 +683,20 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 .point-grid.size-sm .point-cell { margin: 4px 5px; padding: 4px 6px 6px; }
 .point-grid.size-sm .point-cell .point-py { font-size: 16px; min-height: 20px; margin-bottom: 2px; }
 .point-grid.size-sm .point-cell .point-hz { font-size: 32px; min-width: 48px; width: 48px; height: 48px; line-height: 48px; }
+
+/* ADHD 专注聚光灯：柔和降暗非当前词/字，锁定视线减少分心 */
+.point-grid.focus-spotlight.has-words .point-word-group { opacity: 0.46; }
+.point-grid.focus-spotlight.has-words .point-word-group.word-active { opacity: 1; }
+.point-grid.focus-spotlight.has-words .point-word-group.word-active .point-cell { opacity: 0.84; }
+.point-grid.focus-spotlight.has-words .point-word-group.word-active .point-cell.active { opacity: 1; }
+.point-grid.focus-spotlight:not(.has-words) .point-cell { opacity: 0.48; }
+.point-grid.focus-spotlight:not(.has-words) .point-cell.visited { opacity: 0.68; }
+.point-grid.focus-spotlight:not(.has-words) .point-cell.active { opacity: 1; }
+
 .point-cell.active {
   border-color: #f59e0b; background: rgba(245, 158, 11, 0.22);
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28), 0 8px 22px rgba(0, 0, 0, 0.45);
-  -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2;
+  -webkit-transform: scale(1.08); transform: scale(1.08); z-index: 2;
 }
 .point-cell.active .point-hz { color: #fde047; border-color: #f59e0b; }
 
@@ -681,11 +746,21 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .lesson-foot { padding-top: 6px; margin-top: 4px; -webkit-flex-shrink: 0; flex-shrink: 0; }
 
   /* 960x540 标准 1080p@320dpi 智能电视汉字点读板紧凑一屏适配 */
-  .point-focus-bar { margin: 0 auto 6px; padding: 5px 16px; border-radius: 14px; }
+  .point-focus-bar { margin: 0 auto 6px; padding: 5px 14px; border-radius: 14px; }
   .point-focus-tile { font-size: 30px; min-width: 46px; width: 46px; height: 46px; line-height: 46px; margin-right: 12px; }
+  .point-focus-info { min-width: 130px; margin-right: 12px; }
   .point-focus-py { font-size: 22px; min-height: 26px; }
-  .point-focus-sub { font-size: 12px; margin-top: 1px; }
+  .point-focus-sub { font-size: 12px; margin-top: 2px; }
+  .point-word-tag { font-size: 12px; padding: 1px 7px; margin-right: 6px; }
+  .point-word-tip { font-size: 11px; }
+  .point-prog-wrap { min-width: 116px; padding-left: 12px; }
+  .point-prog-label { font-size: 11px; margin-bottom: 4px; }
+  .point-prog-track { width: 116px; height: 8px; }
+  .point-done-badge { font-size: 11px; padding: 2px 9px; }
+  .point-word-group { margin: 4px 7px; padding: 3px 4px; border-radius: 13px; }
+  .point-word-group .point-cell { margin: 1px 2px; }
   .point-cell { margin: 4px 5px; padding: 4px 6px 6px; border-radius: 11px; }
+  .point-done-dot { width: 13px; height: 13px; line-height: 13px; font-size: 9px; right: 3px; bottom: 3px; }
   .point-cell .point-py { font-size: 15px; min-height: 18px; margin-bottom: 2px; }
   .point-cell .point-hz { font-size: 30px; min-width: 46px; width: 46px; height: 46px; line-height: 46px; }
   .point-grid.size-lg .point-cell .point-py { font-size: 19px; min-height: 22px; }

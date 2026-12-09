@@ -238,6 +238,7 @@
 
   window.SOTV_KID = {
     hasRichTokens: hasRichTokens,
+    renderPinyinHtml: renderPinyinHtml,
     renderRichHtml: renderRichHtml,
     renderInlineRubyHtml: renderInlineRubyHtml,
     renderText: renderText,

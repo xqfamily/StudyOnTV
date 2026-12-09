@@ -35,6 +35,10 @@
     pointIndex: 0,
     pointPinyinMode: 0, // 0=全显拼音, 1=仅当前字显拼音, 2=全隐考认字
     pointAudioTimer: 0,
+    pointFinishTimer: 0,
+    pointWordFlashTimer: 0,
+    pointVisited: {},
+    pointCelebrated: false,
     pairTimer: 0,
     pairCode: ''
   };
@@ -81,6 +85,8 @@
     window.clearInterval(st.pairTimer);
     window.clearTimeout(st.pqOptAudioTimer);
     window.clearTimeout(st.pointAudioTimer);
+    window.clearTimeout(st.pointFinishTimer);
+    window.clearTimeout(st.pointWordFlashTimer);
   }
 
   function showScreen(name) {
@@ -372,10 +378,41 @@
 
   function renderPointPinyinHtml(py) {
     if (!py) return '&nbsp;';
-    if (window.SOTV_KID && window.SOTV_KID.renderPinyinHtml) {
-      return window.SOTV_KID.renderPinyinHtml(py);
+    if (window.SOTV_KID) {
+      if (window.SOTV_KID.renderPinyinHtml) {
+        return window.SOTV_KID.renderPinyinHtml(py);
+      }
+      if (window.SOTV_KID.renderRichHtml) {
+        return window.SOTV_KID.renderRichHtml('[[py:' + py + ']]');
+      }
     }
     return esc(py);
+  }
+
+  function countPointVisited(total) {
+    var n = 0;
+    var map = st.pointVisited || {};
+    for (var i = 0; i < total; i++) {
+      if (map[i]) n++;
+    }
+    return n;
+  }
+
+  function triggerPointCelebrate(lsn) {
+    if (st.pointCelebrated) return;
+    st.pointCelebrated = true;
+    var badge = $('pointDoneBadge');
+    if (badge) badge.className = 'point-done-badge show';
+    window.clearTimeout(st.pointFinishTimer);
+    st.pointFinishTimer = window.setTimeout(function () {
+      if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'point_read') return;
+      if (window.SOTV_KID && window.SOTV_KID.playSfx) {
+        try { window.SOTV_KID.playSfx('right'); } catch (e) {}
+      }
+      if (lsn && lsn.finishAudio && /^https?:\/\//.test(lsn.finishAudio)) {
+        playLessonAudio(lsn.finishAudio, '太棒啦，这组汉字全部读完啦！');
+      }
+    }, 760);
   }
 
   function playPointCharAudio(immediate) {
@@ -399,6 +436,39 @@
     else st.pointAudioTimer = window.setTimeout(fire, 180);
   }
 
+  function playPointWordOrChar() {
+    window.clearTimeout(st.pointAudioTimer);
+    var lsn = st.lesson;
+    if (!lsn || lsn.mode !== 'point_read') return;
+    var cjkList = getPointCjkList(lsn);
+    var cur = cjkList[st.pointIndex];
+    if (!cur) return;
+    if (cur.isWordGroup && cur.wordText) {
+      nativeCall('stopReading');
+      // 给当前整个词块一个短暂高光呼吸反馈，视觉+听觉同步强化整词记忆
+      var groups = document.querySelectorAll('#pointReadGrid .point-word-group');
+      for (var i = 0; i < groups.length; i++) {
+        if (String(groups[i].getAttribute('data-word-idx')) === String(cur.wordIdx)) {
+          groups[i].classList.add('word-speaking');
+        } else {
+          groups[i].classList.remove('word-speaking');
+        }
+      }
+      window.clearTimeout(st.pointWordFlashTimer);
+      st.pointWordFlashTimer = window.setTimeout(function () {
+        var gs = document.querySelectorAll('#pointReadGrid .point-word-group.word-speaking');
+        for (var j = 0; j < gs.length; j++) gs[j].classList.remove('word-speaking');
+      }, 950);
+      if (cur.wordAudio && /^https?:\/\//.test(cur.wordAudio)) {
+        playLessonAudio(cur.wordAudio, cur.wordText);
+        return;
+      }
+      playLessonAudio('', cur.wordText);
+      return;
+    }
+    playPointCharAudio(true);
+  }
+
   function syncPointHighlight() {
     var lsn = st.lesson;
     if (!lsn || lsn.mode !== 'point_read') return;
@@ -408,6 +478,20 @@
     if (st.pointIndex < 0) st.pointIndex = 0;
     if (st.pointIndex >= total) st.pointIndex = total - 1;
     var cur = cjkList[st.pointIndex];
+    if (!st.pointVisited) st.pointVisited = {};
+    st.pointVisited[st.pointIndex] = true;
+    var visitedCount = countPointVisited(total);
+
+    var curWordIdx = cur.isWordGroup ? String(cur.wordIdx) : '';
+    var groups = document.querySelectorAll('#pointReadGrid .point-word-group');
+    for (var g = 0; g < groups.length; g++) {
+      var gWid = String(groups[g].getAttribute('data-word-idx') || '');
+      if (curWordIdx && gWid === curWordIdx) {
+        groups[g].classList.add('word-active');
+      } else {
+        groups[g].classList.remove('word-active');
+      }
+    }
 
     var cells = document.querySelectorAll('#pointReadGrid .point-cell');
     var activeEl = null;
@@ -419,6 +503,11 @@
         activeEl = cells[i];
       } else {
         cells[i].classList.remove('active');
+      }
+      if (st.pointVisited[idx]) {
+        cells[i].classList.add('visited');
+      } else {
+        cells[i].classList.remove('visited');
       }
       var pyEl = cells[i].querySelector('.point-py');
       if (pyEl) {
@@ -433,7 +522,12 @@
       }
     }
     var prog = $('pointProgressPill');
-    if (prog) prog.textContent = '第 ' + (st.pointIndex + 1) + ' / ' + total + ' 字';
+    if (prog) prog.textContent = '已读 ' + visitedCount + ' / ' + total + ' 字';
+    var progText = $('pointProgressText');
+    if (progText) progText.textContent = '已读 ' + visitedCount + ' / ' + total + ' 字';
+    var progBar = $('pointProgressBar');
+    if (progBar) progBar.style.width = Math.round((visitedCount * 100) / total) + '%';
+
     var modePill = $('pointPyModePill');
     var pyModeNames = ['拼音：全显示', '拼音：仅当前字', '拼音：已隐藏'];
     if (modePill) modePill.textContent = pyModeNames[st.pointPinyinMode] || '拼音：全显示';
@@ -442,10 +536,21 @@
     var fPy = $('pointFocusPy');
     if (fPy) {
       if (st.pointPinyinMode === 2) {
-        fPy.innerHTML = '<span style="color:#94a3b8;font-size:18px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>';
+        fPy.innerHTML = '<span style="color:#94a3b8;font-size:17px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>';
       } else {
         fPy.innerHTML = renderPointPinyinHtml(cur.py || '');
       }
+    }
+    var fSub = $('pointFocusSub');
+    if (fSub) {
+      if (cur.isWordGroup && cur.wordText) {
+        fSub.innerHTML = '<span class="point-word-tag">当前词：' + esc(cur.wordText) + '</span><span class="point-word-tip">按 OK 连读整词</span>';
+      } else {
+        fSub.textContent = lsn.title || '汉字注音点读';
+      }
+    }
+    if (total > 0 && visitedCount >= total && !st.pointCelebrated) {
+      triggerPointCelebrate(lsn);
     }
   }
 
@@ -487,63 +592,109 @@
     var cjkList = getPointCjkList(lsn);
     var total = cjkList.length;
     if (st.pointIndex >= total) st.pointIndex = 0;
+    if (!st.pointVisited) st.pointVisited = {};
+    if (total > 0) st.pointVisited[st.pointIndex] = true;
+    var visitedCount = countPointVisited(total);
     var cur = cjkList[st.pointIndex] || { ch: '', py: '' };
     var densityCls = total <= 12 ? 'size-lg' : (total <= 36 ? 'size-md' : 'size-sm');
     var pyModeNames = ['拼音：全显示', '拼音：仅当前字', '拼音：已隐藏'];
+    var hasWordGroups = false;
+    for (var chk = 0; chk < cjkList.length; chk++) {
+      if (cjkList[chk] && cjkList[chk].isWordGroup) { hasWordGroups = true; break; }
+    }
 
-    var gridHtml = [];
-    var cjkIdx = 0;
-    for (var i = 0; i < raw.length; i++) {
-      var item = raw[i];
-      if (!item) continue;
-      if (item.isBreak) {
-        gridHtml.push('<div class="point-break"></div>');
-        continue;
-      }
-      if (!item.isCjk) {
-        if (item.ch && item.ch.replace(/\s+/g, '')) {
-          gridHtml.push('<span class="point-punc">' + esc(item.ch) + '</span>');
-        }
-        continue;
-      }
-      var isAct = (cjkIdx === st.pointIndex);
+    function buildCellHtml(item, cIdx) {
+      var isAct = (cIdx === st.pointIndex);
+      var isVis = !!(st.pointVisited && st.pointVisited[cIdx]);
       var hidePy = (st.pointPinyinMode === 2) || (st.pointPinyinMode === 1 && !isAct);
-      gridHtml.push(
-        '<div class="point-cell ' + (isAct ? 'active' : '') + '" data-cjk-idx="' + cjkIdx + '">' +
+      return (
+        '<div class="point-cell' + (isAct ? ' active' : '') + (isVis ? ' visited' : '') + '" data-cjk-idx="' + cIdx + '">' +
+          '<span class="point-done-dot">✓</span>' +
           '<div class="point-py' + (hidePy ? ' py-hidden' : '') + '">' + renderPointPinyinHtml(item.py || '') + '</div>' +
           '<div class="point-hz sotv-tian">' + esc(item.ch) + '</div>' +
         '</div>'
       );
-      cjkIdx++;
     }
+
+    var gridHtml = [];
+    var cjkIdx = 0;
+    var curWordIdx = cur.isWordGroup ? String(cur.wordIdx) : '';
+    var i = 0;
+    while (i < raw.length) {
+      var item = raw[i];
+      if (!item) { i++; continue; }
+      if (item.isBreak) {
+        gridHtml.push('<div class="point-break"></div>');
+        i++;
+        continue;
+      }
+      if (!item.isCjk) {
+        if (item.isSpace) {
+          if (!hasWordGroups) gridHtml.push('<span class="point-space"></span>');
+        } else if (item.ch && item.ch.replace(/\s+/g, '')) {
+          gridHtml.push('<span class="point-punc">' + esc(item.ch) + '</span>');
+        }
+        i++;
+        continue;
+      }
+      if (item.isWordGroup) {
+        var wid = item.wordIdx;
+        var grpCells = [];
+        while (i < raw.length && raw[i] && raw[i].isCjk && raw[i].isWordGroup && raw[i].wordIdx === wid) {
+          grpCells.push(buildCellHtml(raw[i], cjkIdx));
+          cjkIdx++;
+          i++;
+        }
+        var isWordAct = (curWordIdx && String(wid) === curWordIdx);
+        gridHtml.push(
+          '<div class="point-word-group' + (isWordAct ? ' word-active' : '') + '" data-word-idx="' + esc(wid) + '">' +
+            grpCells.join('') +
+          '</div>'
+        );
+      } else {
+        gridHtml.push(buildCellHtml(item, cjkIdx));
+        cjkIdx++;
+        i++;
+      }
+    }
+
+    var pct = total > 0 ? Math.round((visitedCount * 100) / total) : 0;
+    var focusSubHtml = (cur.isWordGroup && cur.wordText)
+      ? '<span class="point-word-tag">当前词：' + esc(cur.wordText) + '</span><span class="point-word-tip">按 OK 连读整词</span>'
+      : esc(lsn.title || '汉字注音点读');
 
     box.innerHTML =
       '<div class="lesson-head">' +
         '<div class="lesson-pills"><span class="lesson-pill accent">汉字注音点读</span>' +
-        '<span class="lesson-pill" id="pointPyModePill">' + pyModeNames[st.pointPinyinMode] + '</span></div>' +
-        '<div class="lesson-pills"><span class="lesson-pill accent" id="pointProgressPill">第 ' + (total ? (st.pointIndex + 1) : 0) + ' / ' + total + ' 字</span></div>' +
+        '<span class="lesson-pill" id="pointPyModePill">' + pyModeNames[st.pointPinyinMode] + '</span>' +
+        '<span class="point-done-badge' + (st.pointCelebrated ? ' show' : '') + '" id="pointDoneBadge">🌟 全部读完啦！真棒！</span></div>' +
+        '<div class="lesson-pills"><span class="lesson-pill accent" id="pointProgressPill">已读 ' + visitedCount + ' / ' + total + ' 字</span></div>' +
       '</div>' +
       '<div class="point-focus-bar">' +
         '<div class="point-focus-tile sotv-tian" id="pointFocusChar">' + esc(cur.ch || '') + '</div>' +
         '<div class="point-focus-info">' +
           '<div class="point-focus-py" id="pointFocusPy">' +
-            (st.pointPinyinMode === 2 ? '<span style="color:#94a3b8;font-size:18px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>' : renderPointPinyinHtml(cur.py || '')) +
+            (st.pointPinyinMode === 2 ? '<span style="color:#94a3b8;font-size:17px;font-weight:700;">拼音已隐藏（按 OK 听读音）</span>' : renderPointPinyinHtml(cur.py || '')) +
           '</div>' +
-          '<div class="point-focus-sub">' + esc(lsn.title || '汉字注音点读') + '</div>' +
+          '<div class="point-focus-sub" id="pointFocusSub">' + focusSubHtml + '</div>' +
+        '</div>' +
+        '<div class="point-prog-wrap">' +
+          '<div class="point-prog-label" id="pointProgressText">已读 ' + visitedCount + ' / ' + total + ' 字</div>' +
+          '<div class="point-prog-track"><div class="point-prog-fill" id="pointProgressBar" style="width:' + pct + '%;"></div></div>' +
         '</div>' +
       '</div>' +
       '<div class="point-stage">' +
-        '<div class="point-grid ' + densityCls + '" id="pointReadGrid">' + gridHtml.join('') + '</div>' +
+        '<div class="point-grid focus-spotlight ' + densityCls + (hasWordGroups ? ' has-words' : '') + '" id="pointReadGrid">' + gridHtml.join('') + '</div>' +
       '</div>' +
       '<div class="lesson-foot">' +
         '<div class="hint">' +
-          '<span class="kbd">←→</span><span class="hint-text">逐字朗读</span>' +
+          '<span class="kbd">←→</span><span class="hint-text">逐字拼读</span>' +
           '<span class="kbd">↑↓</span><span class="hint-text">换行跳字</span>' +
-          '<span class="kbd">OK</span><span class="hint-text">重读此字</span>' +
+          '<span class="kbd">OK</span><span class="hint-text">' + (hasWordGroups ? '连读整词' : '重读此字') + '</span>' +
           '<span class="kbd">菜单</span><span class="hint-text">拼音显隐</span>' +
           '<span class="kbd">返回</span><span class="hint-text">退出</span>' +
         '</div>' +
-        '<div class="lesson-pill">逐字点读</div>' +
+        '<div class="lesson-pill">专注点读</div>' +
       '</div>';
 
     var cells = document.querySelectorAll('#pointReadGrid .point-cell');
@@ -866,6 +1017,8 @@
       st.revealedLines = {};
       st.pointIndex = 0;
       st.pointPinyinMode = 0;
+      st.pointVisited = {};
+      st.pointCelebrated = false;
       renderLesson();
       if (st.lesson.mode === 'point_read') {
         playPointCharAudio(true);
@@ -1189,7 +1342,7 @@
         return true;
       }
       if (action === 'ok') {
-        playPointCharAudio(true);
+        playPointWordOrChar();
         return true;
       }
       if (action === 'menu') {
