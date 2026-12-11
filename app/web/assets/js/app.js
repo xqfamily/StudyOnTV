@@ -566,9 +566,16 @@
     sr.phase = 'done';
     state.selected = [index];
     if (state.seq) state.seq.done = isRight;
-    // 揭晓答案后恢复上方故事全部拼音，方便对照复盘
+    // 揭晓答案后恢复上方故事全部拼音，收起底部已被浮层遮挡的选项占位，防止卡片上移遮挡题干
     var grid = $('sotvSrGrid');
     if (grid) grid.classList.remove('sotv-sr-hide-py');
+    var banner = $('sotvSrQuizBanner');
+    if (banner) banner.className = 'sotv-sr-quiz-banner';
+    var options = $('qOptions');
+    if (options) options.classList.add('sr-hidden');
+    var tipEl = $('srTip');
+    if (tipEl) tipEl.textContent = '已恢复拼音，对照故事再认一遍！';
+    window.setTimeout(fitQuiz, 20);
     if (window.SOTV_KID) window.SOTV_KID.playSfx(isRight ? 'right' : 'wrong');
     submit(isRight);
   }
