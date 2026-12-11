@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
-  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
     try { if (bridge && typeof bridge[name] === 'function') return bridge[name].apply(bridge, args || []); } catch (e) {}
@@ -179,6 +179,7 @@
     $('qText').className = 'question' + (qLength > 120 ? ' longer' : qLength > 56 ? ' long' : '');
     window.clearTimeout(autoAudioTimer);
     window.clearTimeout(optAudioTimer);
+    stopQuestionKaraoke(true);
     nativeCall('stopReading');
     rememberTtsBase(item);
     var stemUrl = buildStemTtsUrl(item, qTextClean);
@@ -205,6 +206,7 @@
       autoAudioTimer = window.setTimeout(function () {
         if (state.round && state.round.question && state.round.question.id === expectedId && !state.feedback) {
           playUrlQueue(autoQueue);
+          startQuestionKaraoke(item);
         }
       }, 180);
     } else if (allowAuto) {
@@ -251,7 +253,7 @@
       if (item.type === 'multiple') addSubmit(options, '确认所选答案');
     }
     var readBtn = document.createElement('button'); readBtn.className = 'btn btn-ghost focusable'; readBtn.setAttribute('data-action', 'read-aloud'); readBtn.textContent = '朗读题目'; options.appendChild(readBtn);
-    window.SOTV_MATH($('qText')); window.SOTV_MATH(options);
+    if (typeof window.SOTV_MATH === 'function') { window.SOTV_MATH($('qText')); window.SOTV_MATH(options); }
     focusDefault();
     // #141：排版要等公式 / 图片渲染完再量；这一步不会改变正常字号下的显示
     window.setTimeout(fitQuiz, 0);
@@ -461,8 +463,119 @@
     if (!pool.length) pool = fallback;
     return String(pool[Math.floor(Math.random() * pool.length)]);
   }
+  function stopQuestionKaraoke(resetClasses) {
+    window.clearInterval(karaokeTimer);
+    karaokeTimer = 0;
+    if (!resetClasses) return;
+    var qEl = $('qText');
+    if (!qEl) return;
+    var nodes = qEl.querySelectorAll('.sotv-iruby');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove('sotv-k-wait');
+      nodes[i].classList.remove('sotv-k-now');
+      nodes[i].classList.remove('sotv-k-done');
+    }
+  }
+  // 数学阅读与语文微阅读读题时，按语速时间轴（含数字音节与标点停顿）让每个带拼音汉字挨个变色
+  function startQuestionKaraoke(item) {
+    stopQuestionKaraoke(true);
+    var qEl = $('qText');
+    if (!qEl || !item || state.feedback) return;
+    var nodes = qEl.querySelectorAll('.sotv-iruby');
+    if (!nodes || nodes.length < 4) return;
+
+    var spd = parseFloat((state.config && state.config.readSpeed) || 1.0);
+    if (isNaN(spd) || spd < 0.7 || spd > 1.35) spd = 1.0;
+    var charMs = Math.round(248 / spd);
+    var commaMs = Math.round(230 / spd);
+    var stopMs = Math.round(330 / spd);
+
+    var timeline = [];
+    var cursorMs = 180; // 等待音频缓冲起声
+    function walk(node) {
+      if (!node) return;
+      if (node.nodeType === 1) {
+        if (node.classList && node.classList.contains('sotv-iruby')) {
+          timeline.push({ el: node, start: cursorMs, end: cursorMs + charMs });
+          cursorMs += charMs;
+          return;
+        }
+        for (var c = 0; c < node.childNodes.length; c++) walk(node.childNodes[c]);
+      } else if (node.nodeType === 3) {
+        var txt = String(node.nodeValue || '');
+        var idx = 0;
+        while (idx < txt.length) {
+          var ch = txt.charAt(idx);
+          if (ch >= '0' && ch <= '9') {
+            var numStr = '';
+            while (idx < txt.length && txt.charAt(idx) >= '0' && txt.charAt(idx) <= '9') {
+              numStr += txt.charAt(idx);
+              idx++;
+            }
+            var syl = numStr.length <= 1 ? 1 : (numStr.length === 2 ? 2 : 3);
+            cursorMs += syl * charMs;
+            continue;
+          }
+          if ('，、：,'.indexOf(ch) >= 0) cursorMs += commaMs;
+          else if ('。？！；?!'.indexOf(ch) >= 0) cursorMs += stopMs;
+          else if (/[\u4e00-\u9fa5]/.test(ch)) cursorMs += charMs;
+          idx++;
+        }
+      }
+    }
+    walk(qEl);
+    if (timeline.length < 4) return;
+
+    for (var i = 0; i < timeline.length; i++) {
+      timeline[i].el.classList.add('sotv-k-wait');
+    }
+    var expectId = item.id;
+    var startAt = Date.now();
+    var totalEnd = cursorMs + 220;
+
+    karaokeTimer = window.setInterval(function () {
+      if (!state.round || !state.round.question || state.round.question.id !== expectId || state.feedback) {
+        stopQuestionKaraoke(true);
+        return;
+      }
+      var elapsed = Date.now() - startAt;
+      if (elapsed >= totalEnd) {
+        for (var k = 0; k < timeline.length; k++) {
+          var elFin = timeline[k].el;
+          elFin.classList.remove('sotv-k-wait');
+          elFin.classList.remove('sotv-k-now');
+          elFin.classList.add('sotv-k-done');
+        }
+        window.clearInterval(karaokeTimer);
+        karaokeTimer = 0;
+        return;
+      }
+      var activeIdx = -1;
+      for (var j = 0; j < timeline.length; j++) {
+        if (elapsed >= timeline[j].start) activeIdx = j;
+        else break;
+      }
+      for (var m = 0; m < timeline.length; m++) {
+        var el = timeline[m].el;
+        if (m < activeIdx) {
+          el.classList.remove('sotv-k-wait');
+          el.classList.remove('sotv-k-now');
+          el.classList.add('sotv-k-done');
+        } else if (m === activeIdx) {
+          el.classList.remove('sotv-k-wait');
+          el.classList.remove('sotv-k-done');
+          el.classList.add('sotv-k-now');
+        } else {
+          el.classList.remove('sotv-k-now');
+          el.classList.remove('sotv-k-done');
+          el.classList.add('sotv-k-wait');
+        }
+      }
+    }, 60);
+  }
   // 答题结果显示在题目下方（参考多邻国），孩子看完后自己按“继续”进入下一题（Issue #3）
   function showFeedback(result, item, written) {
+    stopQuestionKaraoke(true);
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, PRAISE) : phrase(c.encouragePhrases, ENCOURAGE);
     if (right && state.round && state.round.mode !== 'practice' && result.next && result.next.streak >= 3) title = '连续答对 ' + result.next.streak + ' 题！' + title;
@@ -1047,9 +1160,11 @@
     if (q.audio && /^https?:\/\//.test(q.audio) && q.audio !== ttsUrl) urls.push(q.audio);
     if (urls.length) {
       playUrlQueue(urls);
+      startQuestionKaraoke(q);
       return;
     }
     nativeCall('readInLanguage', [qTextClean, q.language || '']);
+    startQuestionKaraoke(q);
   }
   function replayAudio() {
     if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) { window.SOTV_LESSON.handleKey('menu'); return; }

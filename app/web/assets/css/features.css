@@ -98,15 +98,52 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
   line-height: 1.12;
 }
 .sotv-iruby-py {
-  font-size: 0.78em;
-  font-weight: 800;
+  font-size: 0.84em;
+  font-weight: 900;
   line-height: 1.24;
+  letter-spacing: 0.02em;
   margin-bottom: 2px;
   opacity: 1;
   white-space: nowrap;
 }
 .sotv-iruby-hz {
   line-height: 1.18;
+}
+/* 读题卡拉 OK 逐字同步变色（引导 ADHD 孩子眼睛跟着读音走） */
+.sotv-iruby {
+  border-radius: 0.28em;
+  padding-left: 0.06em;
+  padding-right: 0.06em;
+  -webkit-transition: color 0.12s ease, background 0.12s ease, opacity 0.12s ease, -webkit-transform 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease, opacity 0.12s ease, transform 0.12s ease;
+}
+.sotv-iruby.sotv-k-wait {
+  opacity: 0.62;
+}
+.sotv-iruby.sotv-k-done {
+  opacity: 1;
+}
+.sotv-iruby.sotv-k-done .sotv-iruby-hz {
+  color: #a7f3d0;
+}
+.sotv-iruby.sotv-k-now {
+  opacity: 1;
+  background: rgba(251, 191, 36, 0.30);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72);
+  -webkit-transform: scale(1.1);
+  transform: scale(1.1);
+  z-index: 2;
+}
+.sotv-iruby.sotv-k-now .sotv-iruby-hz {
+  color: #fde047;
+  font-weight: 900;
+}
+.sotv-iruby.sotv-k-now .sotv-iruby-py,
+.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-ini,
+.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-med,
+.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-fin,
+.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-whole {
+  color: #fef08a;
 }
 /* 审题关键词醒目高亮（一共 / 还剩 / 比…多 / 前面 / 后面 等） */
 .sotv-kw {
@@ -785,12 +822,12 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .point-word-group .point-cell { margin: 1px 2px; }
   .point-cell { margin: 4px 5px; padding: 4px 6px 6px; border-radius: 11px; }
   .point-done-dot { width: 13px; height: 13px; line-height: 13px; font-size: 9px; right: 3px; bottom: 3px; }
-  .point-cell .point-py { font-size: 21px; min-height: 24px; margin-bottom: 3px; }
+  .point-cell .point-py { font-size: 22px; min-height: 26px; margin-bottom: 3px; font-weight: 900; }
   .point-cell .point-hz { font-size: 30px; min-width: 46px; width: 46px; height: 46px; line-height: 46px; }
-  .point-grid.size-lg .point-cell .point-py { font-size: 25px; min-height: 28px; }
+  .point-grid.size-lg .point-cell .point-py { font-size: 26px; min-height: 30px; }
   .point-grid.size-lg .point-cell .point-hz { font-size: 38px; min-width: 58px; width: 58px; height: 58px; line-height: 58px; }
   .point-grid.size-sm .point-cell { margin: 3px 4px; padding: 3px 5px 4px; }
-  .point-grid.size-sm .point-cell .point-py { font-size: 17px; min-height: 20px; }
+  .point-grid.size-sm .point-cell .point-py { font-size: 19px; min-height: 22px; }
   .point-grid.size-sm .point-cell .point-hz { font-size: 24px; min-width: 38px; width: 38px; height: 38px; line-height: 38px; }
   .point-punc { font-size: 22px; margin: 0 2px 8px; }
 
@@ -799,15 +836,15 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   html #stage, html.tv-device #stage { padding: 4px 36px 10px !important; height: calc(100vh - 50px) !important; max-height: calc(100vh - 50px) !important; min-height: 0 !important; }
   html .quiz-wrap, html.tv-device .quiz-wrap { -webkit-justify-content: flex-start !important; justify-content: flex-start !important; min-height: 0 !important; height: 100% !important; padding-top: 0 !important; padding-bottom: 0 !important; }
   html .quiz-head, html.tv-device .quiz-head { position: relative !important; margin: 0 0 4px !important; }
-  html .question, html.tv-device .question { font-size: 25px !important; line-height: 1.42 !important; margin: 2px 0 6px !important; }
-  html .question.long, html.tv-device .question.long { font-size: 21px !important; line-height: 1.45 !important; }
-  html .question.longer, html.tv-device .question.longer { font-size: 19px !important; line-height: 1.48 !important; }
-  html .question .sotv-ruby-py, html.tv-device .question .sotv-ruby-py { font-size: 20px !important; line-height: 1.2 !important; margin-bottom: 3px !important; }
-  html .question.long .sotv-ruby-py, html.tv-device .question.long .sotv-ruby-py { font-size: 18px !important; }
-  html .question.longer .sotv-ruby-py, html.tv-device .question.longer .sotv-ruby-py { font-size: 17px !important; }
-  html .question .sotv-iruby-py, html.tv-device .question .sotv-iruby-py { font-size: 18px !important; line-height: 1.2 !important; }
-  html .question.long .sotv-iruby-py, html.tv-device .question.long .sotv-iruby-py { font-size: 17px !important; }
-  html .question.longer .sotv-iruby-py, html.tv-device .question.longer .sotv-iruby-py { font-size: 16px !important; }
+  html .question, html.tv-device .question { font-size: 25px !important; line-height: 1.44 !important; margin: 2px 0 6px !important; }
+  html .question.long, html.tv-device .question.long { font-size: 22px !important; line-height: 1.46 !important; }
+  html .question.longer, html.tv-device .question.longer { font-size: 20px !important; line-height: 1.48 !important; }
+  html .question .sotv-ruby-py, html.tv-device .question .sotv-ruby-py { font-size: 22px !important; font-weight: 900 !important; line-height: 1.22 !important; margin-bottom: 3px !important; }
+  html .question.long .sotv-ruby-py, html.tv-device .question.long .sotv-ruby-py { font-size: 20px !important; }
+  html .question.longer .sotv-ruby-py, html.tv-device .question.longer .sotv-ruby-py { font-size: 19px !important; }
+  html .question .sotv-iruby-py, html.tv-device .question .sotv-iruby-py { font-size: 20px !important; font-weight: 900 !important; line-height: 1.22 !important; }
+  html .question.long .sotv-iruby-py, html.tv-device .question.long .sotv-iruby-py { font-size: 19px !important; }
+  html .question.longer .sotv-iruby-py, html.tv-device .question.longer .sotv-iruby-py { font-size: 18px !important; }
   html .question-media, html.tv-device .question-media { margin-bottom: 8px !important; -webkit-justify-content: center; justify-content: center; }
   html .question-media-image, html.tv-device .question-media-image { max-height: 118px !important; }
   html .question-media img.pq-media-img,
@@ -816,11 +853,11 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   html .option, html.tv-device .option { padding: 10px 16px !important; min-height: 54px !important; margin-bottom: 8px !important; font-size: 20px !important; border-radius: 12px !important; }
   html .option .letter, html.tv-device .option .letter { width: 32px !important; height: 32px !important; line-height: 32px !important; margin-right: 12px !important; font-size: 15px !important; border-radius: 8px !important; -webkit-flex-shrink: 0; flex-shrink: 0; }
   html .option .opt-text, html.tv-device .option .opt-text { font-size: 21px !important; line-height: 1.32 !important; }
-  html .option .sotv-ruby-py, html.tv-device .option .sotv-ruby-py { font-size: 20px !important; line-height: 1.2 !important; margin-bottom: 3px !important; }
+  html .option .sotv-ruby-py, html.tv-device .option .sotv-ruby-py { font-size: 21px !important; font-weight: 900 !important; line-height: 1.22 !important; margin-bottom: 3px !important; }
   html .option .sotv-ruby-hz, html.tv-device .option .sotv-ruby-hz { font-size: 26px !important; }
-  html .option .sotv-iruby-py, html.tv-device .option .sotv-iruby-py { font-size: 17px !important; }
+  html .option .sotv-iruby-py, html.tv-device .option .sotv-iruby-py { font-size: 19px !important; font-weight: 900 !important; }
   html .fb-answer .sotv-ruby-py, html .fb-tip .sotv-ruby-py,
-  html .fb-answer .sotv-iruby-py, html .fb-tip .sotv-iruby-py { font-size: 18px !important; }
+  html .fb-answer .sotv-iruby-py, html .fb-tip .sotv-iruby-py { font-size: 19px !important; font-weight: 900 !important; }
   html .quiz-foot, html.tv-device .quiz-foot { position: relative !important; margin: auto 0 0 !important; padding-top: 4px !important; }
 }
 
@@ -1053,8 +1090,8 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
 .svg-pop-in { -webkit-animation: sotvPopIn 0.45s ease-out both; animation: sotvPopIn 0.45s ease-out both; }
 
 @media (max-height: 600px) {
-  .sotv-visual-card { max-width: 580px; height: 118px; }
-  .sotv-visual-scene { max-width: 480px; height: 108px; }
+  .sotv-visual-card { max-width: 580px; height: 106px; }
+  .sotv-visual-scene { max-width: 480px; height: 96px; }
   .sotv-clue-box { font-size: 15px; padding: 4px 10px; }
 }
 @media (max-height: 480px) {

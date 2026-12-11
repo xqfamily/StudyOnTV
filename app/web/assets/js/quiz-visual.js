@@ -393,6 +393,155 @@
     return svg;
   }
 
+  function renderMathCarry10(v, isExplain) {
+    var big = parseInt(v.big, 10) || Math.max(parseInt(v.a, 10) || 8, parseInt(v.b, 10) || 5);
+    var small = parseInt(v.small, 10) || Math.min(parseInt(v.a, 10) || 8, parseInt(v.b, 10) || 5);
+    var need = parseInt(v.need, 10) || (10 - big);
+    var rem = parseInt(v.rem, 10) || Math.max(0, small - need);
+    var sum = big + small;
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    svg += '<text x="148" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">凑十格（先放 ' + big + '，还差 ' + need + ' 凑成 10）</text>';
+    // 左侧标准 2x5 十格阵
+    for (var i = 0; i < 10; i++) {
+      var col = i % 5, row = Math.floor(i / 5);
+      var gx = 28 + col * 48, gy = 28 + row * 32;
+      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="28" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>';
+      if (i < big) {
+        svg += '<circle cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="9.5" fill="#38bdf8"/>';
+      } else if (isExplain) {
+        svg += '<circle class="svg-pop-in" cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="9.5" fill="#fb923c" stroke="#fde047" stroke-width="1.8"/>';
+      } else {
+        svg += '<circle class="svg-diff-blink" cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="8.5" fill="none" stroke="#fbbf24" stroke-dasharray="3,2" stroke-width="2"/>';
+      }
+    }
+    // 箭头引导：分出 need 颗补满十
+    svg += '<path d="M320 56 Q298 44 276 56" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-dasharray="4,3"/>';
+    svg += '<polygon points="274,56 282,51 281,61" fill="#fbbf24"/>';
+    svg += '<text x="299" y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="900">借' + need + '</text>';
+    // 右侧小数分组：前 need 颗虚线标出凑十，剩余 rem 颗留右侧
+    svg += '<text x="454" y="21" text-anchor="middle" fill="#fdba74" font-size="13" font-weight="900">把 ' + small + ' 拆成 ' + need + ' 和 ' + rem + '</text>';
+    svg += '<rect x="330" y="28" width="246" height="60" rx="12" fill="rgba(251,146,60,0.08)" stroke="rgba(251,146,60,0.42)" stroke-width="1.6"/>';
+    for (var j = 0; j < small; j++) {
+      var rcol = j % 5, rrow = Math.floor(j / 5);
+      var rx = 354 + rcol * 44, ry = 43 + rrow * 28;
+      var moved = j < need;
+      if (moved && isExplain) {
+        svg += '<circle cx="' + rx + '" cy="' + ry + '" r="8.5" fill="none" stroke="#fb923c" stroke-dasharray="3,2" stroke-width="1.6" opacity="0.45"/>';
+      } else {
+        svg += '<circle class="' + (moved ? 'svg-diff-blink' : '') + '" cx="' + rx + '" cy="' + ry + '" r="9.5" fill="' + (moved ? '#fbbf24' : '#fb923c') + '"/>';
+      }
+    }
+    // 底部口诀脚手架（做题态绝不剧透最终得数）
+    if (isExplain) {
+      svg += '<rect class="svg-pop-in" x="115" y="98" width="370" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="15" font-weight="900">凑十法：' + big + ' + ' + need + ' = 10，10 + ' + rem + ' = ' + sum + '</text>';
+    } else {
+      svg += '<rect x="120" y="98" width="360" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">凑十法：' + big + ' + ' + need + ' = 10，再算 10 + ' + rem + ' = ？</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  function renderMathBorrow10(v, isExplain) {
+    var a = parseInt(v.a, 10) || 15;
+    var b = parseInt(v.b, 10) || 8;
+    var ones = parseInt(v.ones, 10);
+    if (isNaN(ones)) ones = a - 10;
+    var tenLeft = Math.max(0, 10 - b);
+    var ans = a - b;
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    svg += '<text x="150" y="21" text-anchor="middle" fill="#fca5a5" font-size="13" font-weight="900">先把 10 里面减掉 ' + b + '（剩 ' + tenLeft + '）</text>';
+    // 左侧 10 格十格阵：先划掉后 b 颗，留下前 tenLeft 颗
+    for (var i = 0; i < 10; i++) {
+      var col = i % 5, row = Math.floor(i / 5);
+      var gx = 28 + col * 48, gy = 28 + row * 32;
+      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="28" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>';
+      var cx = gx + 22, cy = gy + 14;
+      if (i < tenLeft) {
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9.5" fill="#34d399"/>';
+      } else {
+        svg += '<g class="' + (isExplain ? 'svg-fly-away' : '') + '">';
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9.5" fill="#f87171" opacity="0.72"/>';
+        svg += '<line x1="' + (cx - 10) + '" y1="' + (cy - 9) + '" x2="' + (cx + 10) + '" y2="' + (cy + 9) + '" stroke="#fee2e2" stroke-width="2.4" stroke-linecap="round"/>';
+        svg += '</g>';
+      }
+    }
+    svg += '<text x="300" y="64" text-anchor="middle" fill="#fde047" font-size="22" font-weight="900">+</text>';
+    // 右侧剩余个位 ones 颗
+    svg += '<text x="454" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">原来剩下的个位：' + ones + '</text>';
+    svg += '<rect x="330" y="28" width="246" height="60" rx="12" fill="rgba(56,189,248,0.10)" stroke="rgba(56,189,248,0.45)" stroke-width="1.6"/>';
+    for (var j = 0; j < ones; j++) {
+      var rcol = j % 5, rrow = Math.floor(j / 5);
+      var rx = 354 + rcol * 44, ry = 43 + rrow * 28;
+      svg += '<circle cx="' + rx + '" cy="' + ry + '" r="9.5" fill="#38bdf8"/>';
+    }
+    if (isExplain) {
+      svg += '<rect class="svg-pop-in" x="105" y="98" width="390" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="15" font-weight="900">破十法：10 - ' + b + ' = ' + tenLeft + '，' + tenLeft + ' + ' + ones + ' = ' + ans + '</text>';
+    } else {
+      svg += '<rect x="110" y="98" width="380" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">破十法：10 - ' + b + ' = ' + tenLeft + '，再算 ' + tenLeft + ' + ' + ones + ' = ？</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  function renderMathTwoDigit(v, isExplain) {
+    var a = parseInt(v.a, 10) || 25;
+    var b = parseInt(v.b, 10) || 7;
+    var isAdd = v.op === '+';
+    var tens = Math.floor(a / 10);
+    var ones = a % 10;
+    var ans = isAdd ? (a + b) : (a - b);
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    // 左侧：整十捆
+    var tenShown = Math.min(tens, 5);
+    svg += '<text x="128" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">十位：' + tens + ' 捆十（' + (tens * 10) + '）</text>';
+    svg += '<rect x="18" y="28" width="220" height="60" rx="12" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.4)" stroke-width="1.6"/>';
+    for (var t = 0; t < tenShown; t++) {
+      var bx = 30 + t * 40;
+      var borrowed = (!isAdd && t === tenShown - 1);
+      svg += '<rect class="' + (borrowed ? 'svg-diff-blink' : '') + '" x="' + bx + '" y="36" width="32" height="44" rx="7" fill="' + (borrowed ? 'rgba(251,191,36,0.22)' : 'rgba(56,189,248,0.28)') + '" stroke="' + (borrowed ? '#fbbf24' : '#38bdf8') + '" stroke-width="1.8"/>';
+      svg += '<text x="' + (bx + 16) + '" y="64" text-anchor="middle" fill="' + (borrowed ? '#fde047' : '#e0f2fe') + '" font-size="14" font-weight="900">10</text>';
+    }
+    // 右侧：个位操作区
+    if (isAdd) {
+      var onesSum = ones + b;
+      svg += '<text x="414" y="21" text-anchor="middle" fill="#fdba74" font-size="13" font-weight="900">个位满十进 1：' + ones + ' + ' + b + '</text>';
+      svg += '<rect x="256" y="28" width="326" height="60" rx="12" fill="rgba(251,146,60,0.09)" stroke="rgba(251,146,60,0.45)" stroke-width="1.6"/>';
+      svg += drawIconCluster('star', ones, 264, 32, 146, 52, '#38bdf8');
+      svg += '<text x="418" y="64" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">+</text>';
+      svg += drawIconCluster('star', b, 430, 32, 144, 52, '#fb923c');
+      if (isExplain) {
+        svg += '<rect class="svg-pop-in" x="85" y="98" width="430" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="900">进位加法：' + ones + ' + ' + b + ' = ' + onesSum + '，再加 ' + (tens * 10) + ' = ' + ans + '</text>';
+      } else {
+        svg += '<rect x="95" y="98" width="410" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">先算个位 ' + ones + ' + ' + b + '（满十进 1），再加十位 ' + (tens * 10) + ' = ？</text>';
+      }
+    } else {
+      var borrowPool = 10 + ones;
+      var remTens = (tens - 1) * 10;
+      svg += '<text x="414" y="21" text-anchor="middle" fill="#fca5a5" font-size="13" font-weight="900">个位 ' + ones + ' 不够减 ' + b + '，向十位借 1 捆变 ' + borrowPool + '</text>';
+      svg += '<rect x="256" y="28" width="326" height="60" rx="12" fill="rgba(248,113,113,0.09)" stroke="rgba(248,113,113,0.45)" stroke-width="1.6"/>';
+      svg += '<text x="419" y="54" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900">拆开 1 捆十：10 + ' + ones + ' = ' + borrowPool + '</text>';
+      svg += '<text x="419" y="76" text-anchor="middle" fill="#cbd5e1" font-size="14" font-weight="800">还剩 ' + (tens - 1) + ' 捆十（' + remTens + '） · 先算 ' + borrowPool + ' - ' + b + '</text>';
+      if (isExplain) {
+        svg += '<rect class="svg-pop-in" x="80" y="98" width="440" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="900">退位减法：' + borrowPool + ' - ' + b + ' = ' + (borrowPool - b) + '，再加 ' + remTens + ' = ' + ans + '</text>';
+      } else {
+        svg += '<rect x="88" y="98" width="424" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">退位减法：先算 ' + borrowPool + ' - ' + b + '，再加上剩下的 ' + remTens + ' = ？</text>';
+      }
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
   function renderStoryScene(v, isExplain) {
     if (isExplain) {
       if (!v.clue) return '';
@@ -415,6 +564,9 @@
     if (t === 'math_queue') return '<div class="sotv-visual-card">' + renderMathQueue(visual, isExplain) + '</div>';
     if (t === 'math_reverse') return '<div class="sotv-visual-card">' + renderMathReverse(visual, isExplain) + '</div>';
     if (t === 'math_order') return '<div class="sotv-visual-card">' + renderMathOrder(visual, isExplain) + '</div>';
+    if (t === 'math_carry10') return '<div class="sotv-visual-card">' + renderMathCarry10(visual, isExplain) + '</div>';
+    if (t === 'math_borrow10') return '<div class="sotv-visual-card">' + renderMathBorrow10(visual, isExplain) + '</div>';
+    if (t === 'math_twodigit') return '<div class="sotv-visual-card">' + renderMathTwoDigit(visual, isExplain) + '</div>';
     if (t === 'story_scene') return renderStoryScene(visual, isExplain);
     return '';
   }
