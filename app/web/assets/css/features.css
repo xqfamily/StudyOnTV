@@ -1159,8 +1159,11 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   font-size: 22px; font-weight: 900; line-height: 1.22; min-height: 27px; margin-bottom: 3px; white-space: nowrap;
 }
 .sotv-sr-py .sotv-py { font-size: inherit; line-height: inherit; }
-.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-py { visibility: hidden; }
-.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-cell { opacity: 0.85; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-py { display: none; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-bar-track { display: none; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-check { display: none !important; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-cell { opacity: 0.90; padding: 3px 4px; margin: 2px 3px; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-punc { margin: 0 1px 6px; }
 .sotv-sr-hz {
   font-size: 36px; width: 54px; height: 54px; line-height: 54px; min-width: 54px; color: #f1f5f9;
 }
@@ -1217,4 +1220,6 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .sotv-sr-punc { font-size: 20px; margin: 0 1px 14px; }
   .sotv-sr-quiz-banner { margin-top: 6px; padding: 5px 12px; font-size: 17px; }
   .sotv-sr-target-py { font-size: 22px; }
+  .sotv-sr-grid.sotv-sr-hide-py .sotv-sr-hz { font-size: 23px; width: 34px; height: 34px; line-height: 34px; min-width: 34px; }
+  .sotv-sr-grid.sotv-sr-hide-py .sotv-sr-cell { margin: 2px 2px; padding: 2px 3px; border-radius: 8px; }
 }

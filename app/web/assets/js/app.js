@@ -451,14 +451,14 @@
           if (!sr.unlocked[k]) { allDone = false; break; }
         }
         if (allDone && idx + 1 >= total) {
-          if (tipEl) tipEl.textContent = '★ 故事读完啦！马上进入捉迷藏找字…';
+          if (tipEl) tipEl.textContent = '故事读完啦！马上进入捉迷藏找字…';
           srAutoQuizTimer = window.setTimeout(function () {
             if (state.round && state.round.question && state.round.question.id === expectId && state.storyRead && state.storyRead.phase === 'read') {
               enterStoryReadQuiz(item);
             }
           }, 520);
         } else if (tipEl) {
-          tipEl.textContent = '✓ 可以按 → 读下一个字啦！';
+          tipEl.textContent = '听完啦！按 → 读下一个字';
         }
       }
     }, 40);
@@ -482,8 +482,11 @@
       : String(qt.py || '');
     var banner = $('sotvSrQuizBanner');
     if (banner) {
+      var maskedWord = String(qt.word || '');
+      if (qt.ch) maskedWord = maskedWord.split(qt.ch).join('？');
+      var wordHint = maskedWord ? ('（' + maskedWord.replace(/</g, '&lt;') + '）') : '';
       banner.className = 'sotv-sr-quiz-banner show';
-      banner.innerHTML = '捉迷藏：刚才的小故事里，哪个字读 <span class="sotv-sr-target-py">' + pyHtml + '</span>（' + String(qt.word || '').replace(/</g, '&lt;') + '）？';
+      banner.innerHTML = '捉迷藏：刚才的小故事里，哪个字读 <span class="sotv-sr-target-py">' + pyHtml + '</span>' + wordHint + '？';
     }
     var options = $('qOptions');
     if (options) options.classList.remove('sr-hidden');
