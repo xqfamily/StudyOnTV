@@ -310,10 +310,19 @@
       board.appendChild(cell);
     });
   }
-  function renderMedia(item) {
+  function renderMedia(item, visualMode) {
     var box = $('qMedia'); box.innerHTML = '';
     if (item.type === 'pinyin_seq' && item.seq && item.seq.length) {
       renderSeqBoard(item);
+    }
+    if (item.visual && window.SOTV_VISUAL) {
+      var vHtml = window.SOTV_VISUAL.render(item.visual, visualMode || 'question');
+      if (vHtml) {
+        var vWrap = document.createElement('div');
+        vWrap.className = 'sotv-visual-wrap';
+        vWrap.innerHTML = vHtml;
+        box.appendChild(vWrap);
+      }
     }
     if (item.image && /^(https?:\/\/|data:image\/)/.test(item.image)) {
       var image = document.createElement('img');
@@ -475,6 +484,17 @@
       $('fbAnswer').textContent = answer ? '正确答案：' + answer : '';
       $('fbTip').textContent = result.tip ? '解析：' + result.tip : '';
     }
+    var fbVisual = $('fbVisual');
+    if (fbVisual) {
+      fbVisual.innerHTML = '';
+      if (item && item.visual && window.SOTV_VISUAL) {
+        if (item.visual.type === 'story_scene') {
+          fbVisual.innerHTML = window.SOTV_VISUAL.render(item.visual, 'explain');
+        } else {
+          renderMedia(item, 'explain');
+        }
+      }
+    }
     var go = $('fbNext');
     state.feedbackUntil = Date.now() + ((result.status && result.status.feedbackSeconds) || 0) * 1000;
     go.textContent = result.finished ? '查看结果' : '继续';
@@ -486,7 +506,7 @@
     var list = focusables(); for (var i = 0; i < list.length; i++) if (list[i] === go) { setFocus(i); break; }
     if (!isTv()) go.focus();
   }
-  function hideFeedback() { window.clearTimeout(autoAudioTimer); $('qFeedback').className = 'feedback'; state.feedback = null; }
+  function hideFeedback() { window.clearTimeout(autoAudioTimer); $('qFeedback').className = 'feedback'; var fv = $('fbVisual'); if (fv) fv.innerHTML = ''; state.feedback = null; }
   function updateFeedbackClock() {
     if (!state.feedback) return;
     var seconds = Math.max(0, Math.ceil(((state.feedbackUntil || 0) - Date.now()) / 1000)), go = $('fbNext');

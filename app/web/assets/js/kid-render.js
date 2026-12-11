@@ -141,7 +141,7 @@
   }
 
   function hasRichTokens(text) {
-    return /\[\[(py|hz|ruby):/.test(String(text || ''));
+    return /\[\[(py|hz|ruby|iruby|kw):/.test(String(text || ''));
   }
 
   function renderRichHtml(raw) {
@@ -149,20 +149,29 @@
     safe = safe.replace(/\[\[ruby:([^|\]]+)\|([^\]]+)\]\]/g, function (_, py, hz) {
       return '<span class="sotv-ruby"><span class="sotv-ruby-py">' + renderPinyinHtml(py) + '</span><span class="sotv-ruby-hz sotv-tian">' + hz + '</span></span>';
     });
+    safe = safe.replace(/\[\[iruby:([^|\]]+)\|([^\]]+)\]\]/g, function (_, py, hz) {
+      return '<span class="sotv-iruby"><span class="sotv-iruby-py">' + renderPinyinHtml(py) + '</span><span class="sotv-iruby-hz">' + hz + '</span></span>';
+    });
     safe = safe.replace(/\[\[py:([^\]]+)\]\]/g, function (_, py) {
       return renderPinyinHtml(py);
     });
     safe = safe.replace(/\[\[hz:([^\]]+)\]\]/g, function (_, hz) {
       return '<span class="sotv-tian sotv-hz-inline">' + hz + '</span>';
     });
+    safe = safe.replace(/\[\[kw:([\s\S]*?)\]\]/g, function (_, inner) {
+      return '<span class="sotv-kw">' + inner + '</span>';
+    });
     return safe;
   }
 
   function renderInlineRubyHtml(rawText, hidePinyin) {
     var safe = esc(rawText);
-    safe = safe.replace(/\[\[ruby:([^|\]]+)\|([^\]]+)\]\]/g, function (_, py, hz) {
+    safe = safe.replace(/\[\[(?:i?ruby):([^|\]]+)\|([^\]]+)\]\]/g, function (_, py, hz) {
       if (hidePinyin) return '<span class="sotv-iruby-hz">' + hz + '</span>';
       return '<span class="sotv-iruby"><span class="sotv-iruby-py">' + renderPinyinHtml(py) + '</span><span class="sotv-iruby-hz">' + hz + '</span></span>';
+    });
+    safe = safe.replace(/\[\[kw:([\s\S]*?)\]\]/g, function (_, inner) {
+      return '<span class="sotv-kw">' + inner + '</span>';
     });
     return safe;
   }
@@ -179,9 +188,10 @@
 
   function stripTokenText(raw) {
     return String(raw || '')
-      .replace(/\[\[ruby:([^|\]]+)\|([^\]]+)\]\]/g, '$2')
+      .replace(/\[\[(?:i?ruby):([^|\]]+)\|([^\]]+)\]\]/g, '$2')
       .replace(/\[\[py:([^\]]+)\]\]/g, '$1')
-      .replace(/\[\[hz:([^\]]+)\]\]/g, '$1');
+      .replace(/\[\[hz:([^\]]+)\]\]/g, '$1')
+      .replace(/\[\[kw:([\s\S]*?)\]\]/g, '$1');
   }
 
   function isKidCardOptions(options) {
