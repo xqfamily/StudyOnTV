@@ -609,7 +609,7 @@
       var hidePy = (st.pointPinyinMode === 2) || (st.pointPinyinMode === 1 && !isAct);
       return (
         '<div class="point-cell' + (isAct ? ' active' : '') + (isVis ? ' visited' : '') + '" data-cjk-idx="' + cIdx + '">' +
-          '<span class="point-done-dot">✓</span>' +
+          '<span class="point-done-dot"><svg viewBox="0 0 16 16" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg></span>' +
           '<div class="point-py' + (hidePy ? ' py-hidden' : '') + '">' + renderPointPinyinHtml(item.py || '') + '</div>' +
           '<div class="point-hz sotv-tian">' + esc(item.ch) + '</div>' +
         '</div>'
@@ -667,7 +667,7 @@
       '<div class="lesson-head">' +
         '<div class="lesson-pills"><span class="lesson-pill accent">汉字注音点读</span>' +
         '<span class="lesson-pill" id="pointPyModePill">' + pyModeNames[st.pointPinyinMode] + '</span>' +
-        '<span class="point-done-badge' + (st.pointCelebrated ? ' show' : '') + '" id="pointDoneBadge">🌟 全部读完啦！真棒！</span></div>' +
+        '<span class="point-done-badge' + (st.pointCelebrated ? ' show' : '') + '" id="pointDoneBadge">★ 全部读完啦！真棒！</span></div>' +
         '<div class="lesson-pills"><span class="lesson-pill accent" id="pointProgressPill">已读 ' + visitedCount + ' / ' + total + ' 字</span></div>' +
       '</div>' +
       '<div class="point-focus-bar">' +

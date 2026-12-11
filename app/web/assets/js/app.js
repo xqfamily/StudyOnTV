@@ -160,13 +160,19 @@
     if (window._pendingInput) { state.draft = { nonce: round.nonce, text: window._pendingInput.text || '', drawing: window._pendingInput.drawing || '' }; window._pendingInput = null; }
     else if (!state.draft || state.draft.nonce !== round.nonce) state.draft = { nonce: round.nonce, text: '', drawing: '' };
     state.selected = [];
+    state.questionReadyAt = Date.now() + 850;
     state.seq = item.type === 'pinyin_seq' ? { step: 0, mistakes: 0, done: false } : null;
     if (window.SOTV_KID) window.SOTV_KID.renderText($('qText'), item.q);
     else $('qText').textContent = item.q;
-    $('qIndex').textContent = round.mode === 'count' ? round.correct || 0 : round.mode === 'streak' ? round.streak : round.mode === 'practice' ? round.answered + 1 : Math.min(round.answered + 1, round.target);
-    $('qTotal').textContent = round.mode === 'practice' ? '题' : '/ ' + round.target;
-    $('qMode').textContent = (round.extra ? '加练任务' : round.mode === 'streak' ? '连续答对' : round.mode === 'count' ? '答对指定题数' : round.mode === 'practice' ? '自由练习' : '本组任务') + ' · ' + new Array((item.difficulty || 2) + 1).join('★');
-    $('qPool').textContent = round.extraPool > 0 ? '加练池还剩 ' + round.extraPool + ' 题' : '';
+    if (round.extra && round.extraPool > 0) {
+      $('qIndex').textContent = '加练';
+      $('qTotal').textContent = '剩 ' + round.extraPool + ' 题';
+    } else {
+      $('qIndex').textContent = round.mode === 'count' ? round.correct || 0 : round.mode === 'streak' ? round.streak : round.mode === 'practice' ? round.answered + 1 : Math.min(round.answered + 1, round.target);
+      $('qTotal').textContent = round.mode === 'practice' ? '题' : '/ ' + round.target;
+    }
+    $('qMode').textContent = (round.extra ? '错题加练' : round.mode === 'streak' ? '连续答对' : round.mode === 'count' ? '答对指定题数' : round.mode === 'practice' ? '自由练习' : '本组任务') + ' · ' + new Array((item.difficulty || 2) + 1).join('★');
+    $('qPool').textContent = round.extraPool > 0 ? '完成本组后还需加练 ' + round.extraPool + ' 题' : '';
     $('qDots').textContent = round.mode === 'streak' ? '连续答对 ' + round.streak + ' 题' : '';
     var qTextClean = window.SOTV_KID ? window.SOTV_KID.stripTokenText(item.q) : (item.q || '');
     var qLength = qTextClean.length;
@@ -396,6 +402,8 @@
   }
   function choose(index) {
     if (state.busy || !state.round) return;
+    // 防误触连点保护：新题弹出 650ms 内忽略盲按 OK 提交，防止孩子连按遥控器连续答错
+    if (state.questionReadyAt && Date.now() < state.questionReadyAt) return;
     if (state.round.question.type === 'pinyin_seq') {
       chooseSeq(index);
       return;
@@ -456,7 +464,9 @@
     }
     box.className = 'feedback show ' + (right ? 'is-right' : 'is-wrong');
     speakFeedbackResult(right, title, item, result, written);
-    $('fbIcon').textContent = right ? '✓' : '!';
+    $('fbIcon').innerHTML = right
+      ? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+      : '!';
     $('fbTitle').textContent = title;
     if (window.SOTV_KID) {
       window.SOTV_KID.renderText($('fbAnswer'), answer ? '正确答案：' + answer : '');
@@ -512,7 +522,12 @@
         focusDefault();
         // 解锁后回到解题前正在看的应用，不要跳回桌面（#68 / #74）
         window.setTimeout(function () { if (state.screen === 'lock') nativeCall('resumePrevious'); }, 2500);
-      } else { toast('本组未通过，再试一组'); start(); }
+      } else {
+        var rTarget = (state.round && state.round.target) || (state.config && state.config.questionsPerRound) || 5;
+        var needRight = Math.ceil(rTarget * ((state.config && state.config.passRatio) || 0.6));
+        toast('本组答对未达到 ' + needRight + ' 题，再来一组加油！');
+        start();
+      }
     } else if (result.next) { state.round = result.next; renderQuestion(); }
     else quizEmpty(result.quizEmptyMessage);
   }

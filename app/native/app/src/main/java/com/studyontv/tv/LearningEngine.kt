@@ -143,6 +143,8 @@ class LearningEngine(private val store: LocalStore) {
             put("credit_ms", 0)
             put("used_ms", 0)
             put("cap_adjust_ms", 0)
+            put("extra_pool", 0)
+            put("wrong_progress", 0)
             store.set("video_lesson", "")
             if (time.left("rest_deadline") == 0L) put("rest_watched_ms", 0)
             // 每天重置时，把"默认免费时长"存入 free_quota_ms（和答题奖励分开记）
@@ -743,13 +745,15 @@ class LearningEngine(private val store: LocalStore) {
             val rules = round.getJSONObject("rules")
             val wasExtra = round.optBoolean("extra")
             val mode = round.getString("mode")
-            if (!correct && mode != "count" && rules.optBoolean("extraEnabled")) {
+            if (!correct && !wasExtra && mode != "count" && rules.optBoolean("extraEnabled")) {
                 var wrong = number("wrong_progress") + 1
                 if (wrong >= rules.getInt("wrongThreshold")) {
                     val extra = rules.getLong("extraQuestions")
-                    put("extra_pool", number("extra_pool") + extra)
+                    // 加练池设硬上限 6 题且加练阶段不再累加，避免低龄孩子急躁误按陷入无限加练死循环
+                    val capped = min(number("extra_pool") + extra, 6L)
+                    put("extra_pool", capped)
                     wrong -= rules.getInt("wrongThreshold")
-                    store.logEvent("extra_added", JSONObject().put("count", extra))
+                    store.logEvent("extra_added", JSONObject().put("count", extra).put("pool", capped))
                 }
                 put("wrong_progress", wrong)
             }

@@ -672,7 +672,11 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   font-size: 10px; font-weight: 900; pointer-events: none;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
-.point-cell.visited .point-done-dot { display: block; }
+.point-cell.visited .point-done-dot {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+}
 .point-cell.visited .point-hz { border-color: rgba(52, 211, 153, 0.45); }
 .point-cell .point-py { min-height: 24px; line-height: 1.15; margin-bottom: 4px; font-size: 20px; font-weight: 800; }
 .point-cell .point-py .sotv-py { font-size: inherit; line-height: inherit; }
