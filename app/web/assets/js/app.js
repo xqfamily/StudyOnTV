@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
-  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
     try { if (bridge && typeof bridge[name] === 'function') return bridge[name].apply(bridge, args || []); } catch (e) {}
@@ -161,6 +161,8 @@
     else if (!state.draft || state.draft.nonce !== round.nonce) state.draft = { nonce: round.nonce, text: '', drawing: '' };
     state.selected = [];
     state.questionReadyAt = Date.now() + 850;
+    stopStoryReadTimers();
+    state.storyRead = isStoryRead(item) ? { phase: 'read', idx: 0, unlocked: {}, dwellDone: false, dwellMs: 950 } : null;
     state.seq = item.type === 'pinyin_seq' ? { step: 0, mistakes: 0, done: false } : null;
     if (window.SOTV_KID) window.SOTV_KID.renderText($('qText'), item.q);
     else $('qText').textContent = item.q;
@@ -185,7 +187,13 @@
     var stemUrl = buildStemTtsUrl(item, qTextClean);
     var audioUrl = (item.audio && /^https?:\/\//.test(item.audio)) ? item.audio : '';
     var autoQueue = [];
-    if (item.type === 'pinyin_seq') {
+    if (isStoryRead(item)) {
+      // 逐字故事识字题：先播简短导语后自动播第 1 个字音并开始蓄力，不混播旧 seq 队列
+      var firstTok = (item.seq && item.seq[0]) || null;
+      var srInitQueue = [];
+      if (firstTok && firstTok.audio && /^https?:\/\//.test(firstTok.audio)) srInitQueue.push(firstTok.audio);
+      if (srInitQueue.length) autoQueue = srInitQueue;
+    } else if (item.type === 'pinyin_seq') {
       var step0 = seqStepAudioUrls(item, 0, 2);
       if (stemUrl) {
         autoQueue.push(stemUrl);
@@ -206,7 +214,8 @@
       autoAudioTimer = window.setTimeout(function () {
         if (state.round && state.round.question && state.round.question.id === expectedId && !state.feedback) {
           playUrlQueue(autoQueue);
-          startQuestionKaraoke(item);
+          if (isStoryRead(item)) startStoryReadDwell(item, 0);
+          else startQuestionKaraoke(item);
         }
       }, 180);
     } else if (allowAuto) {
@@ -220,7 +229,7 @@
       longest = Math.max(longest, plainOpt.length);
     });
     var isKidCards = item.type === 'pinyin_seq' || !!(item.type !== 'text' && item.type !== 'subjective' && window.SOTV_KID && window.SOTV_KID.isKidCardOptions(item.a));
-    options.className = 'options' + (item.type === 'pinyin_seq' ? ' sotv-seq-options' : '') + ((item.a || []).length > 4 ? ' many' : '') + (longest > 26 ? ' wordy' : '') + (isKidCards ? ' kid-cards' : '');
+    options.className = 'options' + (isStoryRead(item) ? ' sotv-sr-options sr-hidden' : (item.type === 'pinyin_seq' ? ' sotv-seq-options' : '')) + ((item.a || []).length > 4 ? ' many' : '') + (longest > 26 ? ' wordy' : '') + (isKidCards ? ' kid-cards' : '');
     if (item.type === 'text' || item.type === 'subjective') {
       var input = document.createElement('textarea'); input.id = 'writtenAnswer'; input.className = 'written-answer';
       input.placeholder = item.type === 'subjective' ? '写下您的思路和答案…' : '请输入答案'; input.maxLength = 10000; input.autocomplete = 'off'; input.rows = 4;
@@ -246,7 +255,9 @@
         button.setAttribute('data-opt', index);
         var letter = document.createElement('span'); letter.className = 'letter'; letter.textContent = String.fromCharCode(65 + index);
         var label = document.createElement('span'); label.className = 'opt-text';
-        var renderVal = (item.type === 'pinyin_seq' && !/\[\[py:/.test(String(value))) ? ('[[py:' + value + ']]') : value;
+        var renderVal = (isStoryRead(item))
+          ? ('[[hz:' + value + ']]')
+          : ((item.type === 'pinyin_seq' && !/\[\[py:/.test(String(value))) ? ('[[py:' + value + ']]') : value);
         if (window.SOTV_KID) window.SOTV_KID.renderText(label, renderVal); else label.textContent = value;
         button.appendChild(letter); button.appendChild(label); options.appendChild(button);
       });
@@ -312,9 +323,257 @@
       board.appendChild(cell);
     });
   }
+  function isStoryRead(item) {
+    return !!(item && item.type === 'pinyin_seq' && item.seqMode === 'story_read' && item.seq && item.seq.length);
+  }
+  function stopStoryReadTimers() {
+    window.clearInterval(srDwellTimer);
+    window.clearTimeout(srAutoQuizTimer);
+    srDwellTimer = 0;
+    srAutoQuizTimer = 0;
+  }
+  function renderStoryReadBoard(item) {
+    var box = $('qMedia');
+    var sr = state.storyRead || { phase: 'read', idx: 0, unlocked: {}, dwellDone: false };
+    var seq = item.seq || [];
+    var total = seq.length;
+    var badge = item.badge || '小故事';
+
+    var wrap = document.createElement('div');
+    wrap.className = 'sotv-sr-wrap';
+    wrap.id = 'sotvSrWrap';
+
+    var head = document.createElement('div');
+    head.className = 'sotv-sr-head';
+    head.innerHTML =
+      '<span class="sotv-sr-badge">《' + String(badge).replace(/</g, '&lt;') + '》 · <b id="srProgress">' + (sr.idx + 1) + ' / ' + total + '</b> 字</span>' +
+      '<span class="sotv-sr-tip" id="srTip">听完进度条亮绿后按 → 读下一字，按 OK 重读</span>';
+    wrap.appendChild(head);
+
+    var grid = document.createElement('div');
+    grid.className = 'sotv-sr-grid' + (sr.phase === 'quiz' ? ' sotv-sr-hide-py' : '');
+    grid.id = 'sotvSrGrid';
+
+    var checkSvg = '<svg viewBox="0 0 16 16" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>';
+    for (var i = 0; i < total; i++) {
+      var tok = seq[i];
+      var cell = document.createElement('div');
+      var isCur = (sr.phase === 'read' && i === sr.idx);
+      var isDone = !!sr.unlocked[i];
+      cell.className = 'sotv-sr-cell' + (isCur ? ' is-current' : '') + (isDone ? ' is-done' : '') + (tok.isFocus ? ' is-focus-word' : '');
+      cell.setAttribute('data-sr-idx', i);
+
+      var pyHtml = (window.SOTV_KID && window.SOTV_KID.renderPinyinHtml)
+        ? window.SOTV_KID.renderPinyinHtml(tok.py || '')
+        : String(tok.py || '');
+      cell.innerHTML =
+        '<span class="sotv-sr-check">' + checkSvg + '</span>' +
+        '<div class="sotv-sr-py">' + pyHtml + '</div>' +
+        '<div class="sotv-sr-hz sotv-tian">' + String(tok.ch || '').replace(/</g, '&lt;') + '</div>' +
+        '<div class="sotv-sr-bar-track"><div class="sotv-sr-bar-fill" style="width:' + (isDone ? '100%' : '0%') + ';"></div></div>';
+      grid.appendChild(cell);
+
+      if (tok.afterPunc) {
+        var punc = document.createElement('span');
+        punc.className = 'sotv-sr-punc';
+        punc.textContent = tok.afterPunc;
+        grid.appendChild(punc);
+      }
+    }
+    wrap.appendChild(grid);
+
+    var banner = document.createElement('div');
+    banner.className = 'sotv-sr-quiz-banner';
+    banner.id = 'sotvSrQuizBanner';
+    wrap.appendChild(banner);
+
+    box.appendChild(wrap);
+  }
+  function startStoryReadDwell(item, idx) {
+    stopStoryReadTimers();
+    var sr = state.storyRead;
+    if (!sr || sr.phase !== 'read' || !item || !item.seq || !item.seq[idx]) return;
+    var tok = item.seq[idx];
+    var total = item.seq.length;
+    var tipEl = $('srTip');
+    var progEl = $('srProgress');
+    if (progEl) progEl.textContent = (idx + 1) + ' / ' + total;
+
+    var cells = document.querySelectorAll('#sotvSrGrid .sotv-sr-cell');
+    var curCell = null;
+    for (var i = 0; i < cells.length; i++) {
+      var ci = +cells[i].getAttribute('data-sr-idx');
+      if (ci === idx) {
+        cells[i].classList.add('is-current');
+        curCell = cells[i];
+      } else {
+        cells[i].classList.remove('is-current');
+      }
+      if (sr.unlocked[ci]) cells[i].classList.add('is-done');
+    }
+
+    // 已经完整蓄力听过的字直接解锁，不重复卡时间
+    if (sr.unlocked[idx]) {
+      sr.dwellDone = true;
+      if (curCell) {
+        var f0 = curCell.querySelector('.sotv-sr-bar-fill');
+        if (f0) f0.style.width = '100%';
+      }
+      if (tipEl) tipEl.textContent = (idx + 1 >= total) ? '全部读完！按 → 或 OK 开始捉迷藏抽考' : '已读过，按 ← → 移动或按 OK 重读';
+      return;
+    }
+
+    sr.dwellDone = false;
+    var dwellMs = Math.max(550, Math.min(1400, parseInt(tok.dwellMs, 10) || 950));
+    sr.dwellMs = dwellMs;
+    var startAt = Date.now();
+    var expectId = item.id;
+    if (tipEl) tipEl.textContent = '仔细看字听读音…';
+
+    srDwellTimer = window.setInterval(function () {
+      if (!state.round || !state.round.question || state.round.question.id !== expectId || !state.storyRead || state.storyRead.phase !== 'read' || state.storyRead.idx !== idx) {
+        stopStoryReadTimers();
+        return;
+      }
+      var pct = Math.min(100, Math.round(((Date.now() - startAt) * 100) / dwellMs));
+      if (curCell) {
+        var fill = curCell.querySelector('.sotv-sr-bar-fill');
+        if (fill) fill.style.width = pct + '%';
+      }
+      if (pct >= 100) {
+        window.clearInterval(srDwellTimer);
+        srDwellTimer = 0;
+        sr.dwellDone = true;
+        sr.unlocked[idx] = true;
+        if (curCell) curCell.classList.add('is-done');
+        var allDone = true;
+        for (var k = 0; k < total; k++) {
+          if (!sr.unlocked[k]) { allDone = false; break; }
+        }
+        if (allDone && idx + 1 >= total) {
+          if (tipEl) tipEl.textContent = '★ 故事读完啦！马上进入捉迷藏找字…';
+          srAutoQuizTimer = window.setTimeout(function () {
+            if (state.round && state.round.question && state.round.question.id === expectId && state.storyRead && state.storyRead.phase === 'read') {
+              enterStoryReadQuiz(item);
+            }
+          }, 520);
+        } else if (tipEl) {
+          tipEl.textContent = '✓ 可以按 → 读下一个字啦！';
+        }
+      }
+    }, 40);
+  }
+  function enterStoryReadQuiz(item) {
+    stopStoryReadTimers();
+    var sr = state.storyRead;
+    if (!sr || sr.phase === 'quiz' || sr.phase === 'done') return;
+    sr.phase = 'quiz';
+    var grid = $('sotvSrGrid');
+    if (grid) {
+      grid.classList.add('sotv-sr-hide-py');
+      var cells = grid.querySelectorAll('.sotv-sr-cell');
+      for (var i = 0; i < cells.length; i++) cells[i].classList.remove('is-current');
+    }
+    var tipEl = $('srTip');
+    if (tipEl) tipEl.textContent = '捉迷藏抽考：拼音已藏起来，找出刚才读过的字！';
+    var qt = item.quizTarget || {};
+    var pyHtml = (window.SOTV_KID && window.SOTV_KID.renderPinyinHtml)
+      ? window.SOTV_KID.renderPinyinHtml(qt.py || '')
+      : String(qt.py || '');
+    var banner = $('sotvSrQuizBanner');
+    if (banner) {
+      banner.className = 'sotv-sr-quiz-banner show';
+      banner.innerHTML = '捉迷藏：刚才的小故事里，哪个字读 <span class="sotv-sr-target-py">' + pyHtml + '</span>（' + String(qt.word || '').replace(/</g, '&lt;') + '）？';
+    }
+    var options = $('qOptions');
+    if (options) options.classList.remove('sr-hidden');
+    state.questionReadyAt = Date.now() + 650;
+    focusDefault();
+    window.setTimeout(fitQuiz, 20);
+    if (qt.promptAudio && /^https?:\/\//.test(qt.promptAudio)) {
+      playUrlQueue([qt.promptAudio]);
+    } else if (qt.charAudio && /^https?:\/\//.test(qt.charAudio)) {
+      playUrlQueue([qt.charAudio]);
+    }
+  }
+  function handleStoryReadNav(action) {
+    var item = state.round && state.round.question;
+    var sr = state.storyRead;
+    if (!item || !sr || sr.phase !== 'read' || state.feedback) return false;
+    var seq = item.seq || [];
+    var total = seq.length;
+    if (!total) return false;
+
+    if (action === 'ok') {
+      var curTok = seq[sr.idx];
+      var allDone = true;
+      for (var a = 0; a < total; a++) if (!sr.unlocked[a]) { allDone = false; break; }
+      if (allDone && sr.idx + 1 >= total) {
+        enterStoryReadQuiz(item);
+        return true;
+      }
+      if (curTok && curTok.audio && /^https?:\/\//.test(curTok.audio)) {
+        playUrlQueue([curTok.audio]);
+      } else if (curTok && curTok.ch) {
+        nativeCall('readInLanguage', [curTok.ch, 'zh-CN']);
+      }
+      return true;
+    }
+    if (action === 'left') {
+      if (sr.idx > 0) {
+        sr.idx--;
+        var prevTok = seq[sr.idx];
+        if (prevTok && prevTok.audio && /^https?:\/\//.test(prevTok.audio)) playUrlQueue([prevTok.audio]);
+        startStoryReadDwell(item, sr.idx);
+      }
+      return true;
+    }
+    if (action === 'right') {
+      if (!sr.dwellDone && !sr.unlocked[sr.idx]) {
+        var curEl = document.querySelector('#sotvSrGrid .sotv-sr-cell[data-sr-idx="' + sr.idx + '"]');
+        if (curEl) {
+          curEl.classList.remove('sotv-sr-shake');
+          void curEl.offsetWidth;
+          curEl.classList.add('sotv-sr-shake');
+        }
+        var tipEl = $('srTip');
+        if (tipEl) tipEl.textContent = '先看清楚、听完这个字再往右哦！';
+        return true;
+      }
+      if (sr.idx + 1 < total) {
+        sr.idx++;
+        var nextTok = seq[sr.idx];
+        if (nextTok && nextTok.audio && /^https?:\/\//.test(nextTok.audio)) playUrlQueue([nextTok.audio]);
+        startStoryReadDwell(item, sr.idx);
+      } else {
+        enterStoryReadQuiz(item);
+      }
+      return true;
+    }
+    return action === 'up' || action === 'down';
+  }
+  function chooseStoryReadQuiz(index) {
+    var item = state.round && state.round.question;
+    var sr = state.storyRead;
+    if (!item || !sr || sr.phase !== 'quiz' || state.busy) return;
+    var opts = item.a || [];
+    var picked = String(opts[index] || '').trim();
+    var targetCh = String((item.quizTarget && item.quizTarget.ch) || '').trim();
+    var isRight = !!(picked && targetCh && picked === targetCh);
+    sr.phase = 'done';
+    state.selected = [index];
+    if (state.seq) state.seq.done = isRight;
+    // 揭晓答案后恢复上方故事全部拼音，方便对照复盘
+    var grid = $('sotvSrGrid');
+    if (grid) grid.classList.remove('sotv-sr-hide-py');
+    if (window.SOTV_KID) window.SOTV_KID.playSfx(isRight ? 'right' : 'wrong');
+    submit(isRight);
+  }
   function renderMedia(item, visualMode) {
     var box = $('qMedia'); box.innerHTML = '';
-    if (item.type === 'pinyin_seq' && item.seq && item.seq.length) {
+    if (isStoryRead(item)) {
+      renderStoryReadBoard(item);
+    } else if (item.type === 'pinyin_seq' && item.seq && item.seq.length) {
       renderSeqBoard(item);
     }
     if (item.visual && window.SOTV_VISUAL) {
@@ -415,6 +674,10 @@
     if (state.busy || !state.round) return;
     // 防误触连点保护：新题弹出 650ms 内忽略盲按 OK 提交，防止孩子连按遥控器连续答错
     if (state.questionReadyAt && Date.now() < state.questionReadyAt) return;
+    if (isStoryRead(state.round.question)) {
+      chooseStoryReadQuiz(index);
+      return;
+    }
     if (state.round.question.type === 'pinyin_seq') {
       chooseSeq(index);
       return;
@@ -445,9 +708,19 @@
       }
       if (!result.correctIndices) { state.busy = false; hideFeedback(); start(); return; }
       state.learning = result.status; pill();
+      var displayCorrectIndices = result.correctIndices || [];
+      if (isStoryRead(item) && !displayCorrectIndices.length && item.quizTarget && item.quizTarget.ch) {
+        for (var ci = 0; ci < (item.a || []).length; ci++) {
+          if (String(item.a[ci] || '').trim() === String(item.quizTarget.ch).trim()) {
+            displayCorrectIndices = [ci];
+            break;
+          }
+        }
+        result.correctIndices = displayCorrectIndices;
+      }
       all('#qOptions [data-opt]').forEach(function (el) {
         var i = +el.getAttribute('data-opt');
-        if (result.correctIndices.indexOf(i) >= 0) el.className += ' right';
+        if (displayCorrectIndices.indexOf(i) >= 0) el.className += ' right';
         else if (state.selected.indexOf(i) >= 0) el.className += ' wrong';
       });
       state.feedback = result;
@@ -582,6 +855,7 @@
     var answer = '';
     if (!right) {
       if (written) answer = result.answerText;
+      else if (isStoryRead(item) && item.quizTarget) answer = '[[ruby:' + (item.quizTarget.py || '') + '|' + (item.quizTarget.ch || '') + ']]（' + (item.quizTarget.word || '') + '）';
       else answer = (result.correctIndices || []).map(function (i) { return String.fromCharCode(65 + i) + '. ' + (item.a || [])[i]; }).join('　');
     }
     box.className = 'feedback show ' + (right ? 'is-right' : 'is-wrong');
@@ -1140,6 +1414,17 @@
     if (!q) return;
     var qTextClean = window.SOTV_KID ? window.SOTV_KID.stripTokenText(q.q) : (q.q || '');
     var ttsUrl = buildStemTtsUrl(q, qTextClean);
+    if (isStoryRead(q)) {
+      if (state.storyRead && state.storyRead.phase === 'quiz' && q.quizTarget) {
+        var pa = q.quizTarget.promptAudio || q.quizTarget.charAudio;
+        if (pa && /^https?:\/\//.test(pa)) { playUrlQueue([pa]); return; }
+      }
+      if (state.storyRead && state.storyRead.phase === 'read') {
+        handleStoryReadNav('ok');
+        return;
+      }
+      if (q.completeAudio && /^https?:\/\//.test(q.completeAudio)) { playUrlQueue([q.completeAudio]); return; }
+    }
     if (q.type === 'pinyin_seq') {
       if (state.seq && !state.seq.done && q.seq && q.seq[state.seq.step]) {
         var stepInfo = seqStepAudioUrls(q, state.seq.step, 2);
@@ -1176,10 +1461,17 @@
       if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) {
         if (window.SOTV_LESSON.handleKey(dir)) return true;
       }
+      if (state.screen === 'quiz' && !state.feedback && state.round && isStoryRead(state.round.question) && state.storyRead && state.storyRead.phase === 'read') {
+        return handleStoryReadNav(dir);
+      }
       return move(dir);
     },
     select: function () {
       if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) { window.SOTV_LESSON.handleKey('ok'); return; }
+      if (state.screen === 'quiz' && !state.feedback && state.round && isStoryRead(state.round.question) && state.storyRead && state.storyRead.phase === 'read') {
+        handleStoryReadNav('ok');
+        return;
+      }
       activate();
     },
     replayAudio: replayAudio,

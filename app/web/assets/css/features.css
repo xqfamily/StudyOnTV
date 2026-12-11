@@ -1098,3 +1098,123 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   .sotv-visual-card { max-width: 480px; height: 92px; }
   .sotv-visual-scene { max-width: 400px; height: 84px; }
 }
+
+/* =====================================================================
+ * 逐字故事识字题（可视蓄力条逐字听读 + 结尾捉迷藏无拼音抽考，兼容 Android 6 WebView）
+ * ===================================================================== */
+.options.sotv-sr-options.sr-hidden { display: none !important; }
+.sotv-sr-wrap {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  box-sizing: border-box;
+}
+.sotv-sr-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.sotv-sr-badge {
+  font-size: 15px; font-weight: 800; color: #fde68a;
+  padding: 2px 10px; border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45);
+}
+.sotv-sr-tip { font-size: 14px; font-weight: 700; color: #94a3b8; }
+.sotv-sr-grid {
+  display: -webkit-flex; display: flex;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  -webkit-justify-content: center; justify-content: center;
+  -webkit-align-items: flex-end; align-items: flex-end;
+}
+.sotv-sr-cell {
+  position: relative;
+  display: -webkit-inline-flex; display: inline-flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center;
+  margin: 4px 5px; padding: 4px 6px 6px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  opacity: 0.50;
+  -webkit-transition: opacity 0.15s ease, border-color 0.15s ease, -webkit-transform 0.15s ease;
+  transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.sotv-sr-cell.is-done { opacity: 0.78; }
+.sotv-sr-cell.is-current {
+  opacity: 1;
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+  -webkit-transform: scale(1.08); transform: scale(1.08);
+  z-index: 2;
+}
+.sotv-sr-cell.is-current .sotv-sr-hz { color: #fde047; border-color: #f59e0b; }
+.sotv-sr-cell.is-done .sotv-sr-hz { border-color: rgba(52, 211, 153, 0.5); }
+.sotv-sr-py {
+  font-size: 22px; font-weight: 900; line-height: 1.22; min-height: 27px; margin-bottom: 3px; white-space: nowrap;
+}
+.sotv-sr-py .sotv-py { font-size: inherit; line-height: inherit; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-py { visibility: hidden; }
+.sotv-sr-grid.sotv-sr-hide-py .sotv-sr-cell { opacity: 0.85; }
+.sotv-sr-hz {
+  font-size: 36px; width: 54px; height: 54px; line-height: 54px; min-width: 54px; color: #f1f5f9;
+}
+.sotv-sr-bar-track {
+  width: 48px; height: 5px; margin-top: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); overflow: hidden;
+}
+.sotv-sr-bar-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #fbbf24, #34d399);
+}
+.sotv-sr-check {
+  display: none; position: absolute; right: 2px; bottom: 13px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #10b981; color: #052e16;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+}
+.sotv-sr-cell.is-done .sotv-sr-check { display: -webkit-flex; display: flex; }
+.sotv-sr-punc { font-size: 26px; color: #94a3b8; margin: 0 2px 18px; line-height: 1; }
+.sotv-sr-quiz-banner {
+  display: none; margin-top: 8px; padding: 7px 14px; border-radius: 12px;
+  background: rgba(245, 158, 11, 0.18); border: 2px solid #f59e0b;
+  color: #fef3c7; font-size: 19px; font-weight: 900; text-align: center;
+}
+.sotv-sr-quiz-banner.show { display: block; }
+.sotv-sr-target-py { display: inline-block; margin: 0 6px; font-size: 24px; vertical-align: baseline; }
+.sotv-sr-target-py .sotv-py { font-size: inherit; }
+
+@-webkit-keyframes sotvSrShake {
+  0%, 100% { -webkit-transform: scale(1.08) translateX(0); }
+  25% { -webkit-transform: scale(1.08) translateX(-5px); }
+  75% { -webkit-transform: scale(1.08) translateX(5px); }
+}
+@keyframes sotvSrShake {
+  0%, 100% { transform: scale(1.08) translateX(0); }
+  25% { transform: scale(1.08) translateX(-5px); }
+  75% { transform: scale(1.08) translateX(5px); }
+}
+.sotv-sr-cell.sotv-sr-shake {
+  -webkit-animation: sotvSrShake 0.26s ease; animation: sotvSrShake 0.26s ease;
+}
+
+@media (max-height: 600px) {
+  .sotv-sr-wrap { padding: 7px 10px; border-radius: 14px; }
+  .sotv-sr-head { margin-bottom: 4px; }
+  .sotv-sr-badge { font-size: 13px; }
+  .sotv-sr-tip { font-size: 12px; }
+  .sotv-sr-cell { margin: 2px 4px; padding: 3px 5px 4px; border-radius: 10px; }
+  .sotv-sr-py { font-size: 20px; min-height: 24px; margin-bottom: 2px; }
+  .sotv-sr-hz { font-size: 28px; width: 42px; height: 42px; line-height: 42px; min-width: 42px; }
+  .sotv-sr-bar-track { width: 38px; height: 4px; margin-top: 3px; }
+  .sotv-sr-check { width: 12px; height: 12px; bottom: 10px; }
+  .sotv-sr-punc { font-size: 20px; margin: 0 1px 14px; }
+  .sotv-sr-quiz-banner { margin-top: 6px; padding: 5px 12px; font-size: 17px; }
+  .sotv-sr-target-py { font-size: 22px; }
+}
