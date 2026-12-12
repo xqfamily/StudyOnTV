@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
-  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, optKaraokeTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
     try { if (bridge && typeof bridge[name] === 'function') return bridge[name].apply(bridge, args || []); } catch (e) {}
@@ -746,26 +746,30 @@
     if (!pool.length) pool = fallback;
     return String(pool[Math.floor(Math.random() * pool.length)]);
   }
-  function stopQuestionKaraoke(resetClasses) {
-    window.clearInterval(karaokeTimer);
-    karaokeTimer = 0;
-    if (!resetClasses) return;
-    var qEl = $('qText');
-    if (!qEl) return;
-    var nodes = qEl.querySelectorAll('.sotv-iruby');
+  function clearKaraokeClasses(root) {
+    if (!root) return;
+    var nodes = root.querySelectorAll('.sotv-iruby, .sotv-ruby');
     for (var i = 0; i < nodes.length; i++) {
       nodes[i].classList.remove('sotv-k-wait');
       nodes[i].classList.remove('sotv-k-now');
       nodes[i].classList.remove('sotv-k-done');
     }
   }
-  // 数学阅读与语文微阅读读题时，按语速时间轴（含数字音节与标点停顿）让每个带拼音汉字挨个变色
-  function startQuestionKaraoke(item) {
-    stopQuestionKaraoke(true);
-    var qEl = $('qText');
-    if (!qEl || !item || state.feedback) return;
-    var nodes = qEl.querySelectorAll('.sotv-iruby');
-    if (!nodes || nodes.length < 4) return;
+  function stopOptionKaraoke(resetClasses) {
+    window.clearInterval(optKaraokeTimer);
+    optKaraokeTimer = 0;
+    if (resetClasses) clearKaraokeClasses($('qOptions'));
+  }
+  function stopQuestionKaraoke(resetClasses) {
+    window.clearInterval(karaokeTimer);
+    karaokeTimer = 0;
+    if (resetClasses) clearKaraokeClasses($('qText'));
+    stopOptionKaraoke(resetClasses);
+  }
+  function runElementKaraoke(container, expectId, isOption) {
+    if (!container || !expectId || state.feedback) return;
+    var nodes = container.querySelectorAll('.sotv-iruby, .sotv-ruby');
+    if (!nodes || nodes.length < 2) return;
 
     var spd = parseFloat((state.config && state.config.readSpeed) || 1.0);
     if (isNaN(spd) || spd < 0.7 || spd > 1.35) spd = 1.0;
@@ -774,15 +778,16 @@
     var stopMs = Math.round(330 / spd);
 
     var timeline = [];
-    var cursorMs = 180; // 等待音频缓冲起声
+    var cursorMs = isOption ? 150 : 180;
     function walk(node) {
       if (!node) return;
       if (node.nodeType === 1) {
-        if (node.classList && node.classList.contains('sotv-iruby')) {
+        if (node.classList && (node.classList.contains('sotv-iruby') || node.classList.contains('sotv-ruby'))) {
           timeline.push({ el: node, start: cursorMs, end: cursorMs + charMs });
           cursorMs += charMs;
           return;
         }
+        if (node.classList && node.classList.contains('letter')) return;
         for (var c = 0; c < node.childNodes.length; c++) walk(node.childNodes[c]);
       } else if (node.nodeType === 3) {
         var txt = String(node.nodeValue || '');
@@ -806,19 +811,18 @@
         }
       }
     }
-    walk(qEl);
-    if (timeline.length < 4) return;
+    walk(container);
+    if (timeline.length < 2) return;
 
     for (var i = 0; i < timeline.length; i++) {
       timeline[i].el.classList.add('sotv-k-wait');
     }
-    var expectId = item.id;
     var startAt = Date.now();
     var totalEnd = cursorMs + 220;
 
-    karaokeTimer = window.setInterval(function () {
-      if (!state.round || !state.round.question || state.round.question.id !== expectId || state.feedback) {
-        stopQuestionKaraoke(true);
+    var timerId = window.setInterval(function () {
+      if (!state.round || !state.round.question || state.round.question.id !== expectId || state.feedback || (isOption && !container.classList.contains('focused'))) {
+        if (isOption) stopOptionKaraoke(true); else stopQuestionKaraoke(true);
         return;
       }
       var elapsed = Date.now() - startAt;
@@ -829,8 +833,8 @@
           elFin.classList.remove('sotv-k-now');
           elFin.classList.add('sotv-k-done');
         }
-        window.clearInterval(karaokeTimer);
-        karaokeTimer = 0;
+        window.clearInterval(timerId);
+        if (isOption) optKaraokeTimer = 0; else karaokeTimer = 0;
         return;
       }
       var activeIdx = -1;
@@ -855,6 +859,19 @@
         }
       }
     }, 60);
+    if (isOption) optKaraokeTimer = timerId;
+    else karaokeTimer = timerId;
+  }
+  // 读题与读选项时，按语速时间轴让每个带拼音汉字挨个亮黄变色、已读变绿
+  function startQuestionKaraoke(item) {
+    stopQuestionKaraoke(true);
+    if (!item || state.feedback) return;
+    runElementKaraoke($('qText'), item.id, false);
+  }
+  function startOptionKaraoke(optEl, item) {
+    stopOptionKaraoke(true);
+    if (!optEl || !item || state.feedback) return;
+    runElementKaraoke(optEl, item.id, true);
   }
   // 答题结果显示在题目下方（参考多邻国），孩子看完后自己按“继续”进入下一题（Issue #3）
   function showFeedback(result, item, written) {
@@ -1090,6 +1107,7 @@
   }
   function scheduleOptionAudio(el) {
     window.clearTimeout(optAudioTimer);
+    stopOptionKaraoke(true);
     if (!el || !el.hasAttribute('data-opt') || state.feedback) return;
     var q = state.round && state.round.question;
     if (!q || !q.optionAudioMap || !q.a) return;
@@ -1097,7 +1115,7 @@
     var rawOpt = q.a[optIdx];
     var url = rawOpt != null ? q.optionAudioMap[String(rawOpt)] : '';
     if (!url || !/^https?:\/\//.test(url)) return;
-    // 先立即掐断旧选项语音，停稳 350ms 后再播报当前聚焦选项，快速连按不打架
+    // 先立即掐断旧选项语音，停稳 350ms 后再播报当前聚焦选项并同步逐字变色，快速连按不打架
     nativeCall('stopReading');
     optAudioTimer = window.setTimeout(function () {
       if (state.feedback) return;
@@ -1105,6 +1123,7 @@
       if (!curQ || curQ.id !== q.id) return;
       if (!el.classList.contains('focused')) return;
       playUrlQueue([url]);
+      startOptionKaraoke(el, curQ);
     }, 350);
   }
   function setFocus(index, byUser) {

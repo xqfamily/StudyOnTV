@@ -285,6 +285,67 @@
   }
 
   function renderMathQueue(v, isExplain) {
+    if (v.mode === 'between') {
+      // 排队求中间几人：A 在第 a 位，B 在第 b 位（1-based）
+      var posA = Math.max(1, parseInt(v.posA, 10) || 3);
+      var posB = Math.max(posA + 2, parseInt(v.posB, 10) || 8);
+      var nameA = v.nameA || '小明';
+      var nameB = v.nameB || '小红';
+      var mid = posB - posA - 1;
+      var showN = Math.min(12, Math.max(posB + 1, 9));
+      var svgB = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+      svgB += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+      var stepB = Math.min(46, Math.floor(540 / showN));
+      var startXB = 300 - ((showN - 1) * stepB) / 2;
+      if (isExplain) {
+        var boxX1 = startXB + posA * stepB - stepB * 0.44;
+        var boxW1 = mid * stepB - stepB * 0.12;
+        svgB += '<rect class="svg-diff-blink" x="' + boxX1.toFixed(1) + '" y="18" width="' + Math.max(28, boxW1).toFixed(1) + '" height="74" rx="12" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-dasharray="5,3" stroke-width="2.2"/>';
+      }
+      for (var bi = 1; bi <= showN; bi++) {
+        var bcx = startXB + (bi - 1) * stepB;
+        var isA = bi === posA, isB = bi === posB;
+        var isMid = bi > posA && bi < posB;
+        var colB = isA ? '#38bdf8' : (isB ? '#f59e0b' : (isMid && isExplain ? '#34d399' : '#64748b'));
+        var lblB = isA ? ('第' + posA) : (isB ? ('第' + posB) : (isExplain && isMid ? String(bi) : ''));
+        svgB += drawKidAvatar(bcx, 58, colB, isA || isB, lblB);
+      }
+      if (isExplain) {
+        svgB += '<rect class="svg-pop-in" x="125" y="100" width="350" height="25" rx="12" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svgB += '<text x="300" y="118" text-anchor="middle" fill="#ecfdf5" font-size="16" font-weight="900">' + posB + ' - ' + posA + ' - 1 = ' + mid + '</text>';
+      } else {
+        svgB += '<rect x="155" y="100" width="290" height="25" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+        svgB += '<text x="300" y="118" text-anchor="middle" fill="#fde047" font-size="15" font-weight="900">' + esc(nameA) + '(' + posA + ')  ···  ？  ···  ' + esc(nameB) + '(' + posB + ')</text>';
+      }
+      svgB += '</svg>';
+      return svgB;
+    }
+    if (v.mode === 'both_pos') {
+      // 从前数第 a，从后数第 b，主角只算一次：a + b - 1
+      var aPos = Math.max(2, parseInt(v.fromFront, 10) || 4);
+      var bPos = Math.max(2, parseInt(v.fromBack, 10) || 5);
+      var hero2 = v.hero || '小明';
+      var tot2 = aPos + bPos - 1;
+      var svg2 = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+      svg2 += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+      var step2 = Math.min(44, Math.floor(540 / Math.min(tot2, 13)));
+      var startX2 = 300 - ((Math.min(tot2, 13) - 1) * step2) / 2;
+      for (var k2 = 0; k2 < Math.min(tot2, 13); k2++) {
+        var cx2 = startX2 + k2 * step2;
+        var isH = k2 === (aPos - 1);
+        var col2 = isH ? '#f59e0b' : (k2 < aPos - 1 ? '#38bdf8' : '#a78bfa');
+        svg2 += drawKidAvatar(cx2, 58, col2, isH, isH ? hero2 : (isExplain ? String(k2 + 1) : ''));
+      }
+      if (isExplain) {
+        svg2 += '<rect class="svg-pop-in" x="125" y="100" width="350" height="25" rx="12" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg2 += '<text x="300" y="118" text-anchor="middle" fill="#ecfdf5" font-size="16" font-weight="900">' + aPos + ' + ' + bPos + ' - 1 = ' + tot2 + '</text>';
+      } else {
+        svg2 += '<rect x="155" y="100" width="290" height="25" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+        svg2 += '<text x="300" y="118" text-anchor="middle" fill="#fde047" font-size="15" font-weight="900">← ' + aPos + ' · ' + esc(hero2) + ' · ' + bPos + ' →   ？</text>';
+      }
+      svg2 += '</svg>';
+      return svg2;
+    }
     var front = parseInt(v.front, 10) || 0;
     var back = parseInt(v.back, 10) || 0;
     var hero = v.hero || '小明';
@@ -393,6 +454,7 @@
     return svg;
   }
 
+  // 凑十法（去长文字，纯十格圆点搬家 + 极简大算式）
   function renderMathCarry10(v, isExplain) {
     var big = parseInt(v.big, 10) || Math.max(parseInt(v.a, 10) || 8, parseInt(v.b, 10) || 5);
     var small = parseInt(v.small, 10) || Math.min(parseInt(v.a, 10) || 8, parseInt(v.b, 10) || 5);
@@ -401,49 +463,50 @@
     var sum = big + small;
     var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
     svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
-    svg += '<text x="148" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">凑十格（先放 ' + big + '，还差 ' + need + ' 凑成 10）</text>';
-    // 左侧标准 2x5 十格阵
+    // 左侧 2x5 十格阵（大数字标 10）
+    svg += '<rect x="20" y="12" width="256" height="76" rx="12" fill="rgba(56,189,248,0.08)" stroke="' + (isExplain ? '#34d399' : '#38bdf8') + '" stroke-width="2"/>';
     for (var i = 0; i < 10; i++) {
       var col = i % 5, row = Math.floor(i / 5);
-      var gx = 28 + col * 48, gy = 28 + row * 32;
-      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="28" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>';
+      var gx = 30 + col * 48, gy = 18 + row * 33;
+      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="29" rx="7" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.38)" stroke-width="1.5"/>';
       if (i < big) {
-        svg += '<circle cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="9.5" fill="#38bdf8"/>';
+        svg += '<circle cx="' + (gx + 22) + '" cy="' + (gy + 14.5) + '" r="10.5" fill="#38bdf8"/>';
       } else if (isExplain) {
-        svg += '<circle class="svg-pop-in" cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="9.5" fill="#fb923c" stroke="#fde047" stroke-width="1.8"/>';
+        svg += '<circle class="svg-pop-in" cx="' + (gx + 22) + '" cy="' + (gy + 14.5) + '" r="10.5" fill="#fb923c" stroke="#fde047" stroke-width="2"/>';
       } else {
-        svg += '<circle class="svg-diff-blink" cx="' + (gx + 22) + '" cy="' + (gy + 14) + '" r="8.5" fill="none" stroke="#fbbf24" stroke-dasharray="3,2" stroke-width="2"/>';
+        svg += '<circle class="svg-diff-blink" cx="' + (gx + 22) + '" cy="' + (gy + 14.5) + '" r="9.5" fill="none" stroke="#fbbf24" stroke-dasharray="3,2" stroke-width="2.2"/>';
       }
     }
-    // 箭头引导：分出 need 颗补满十
-    svg += '<path d="M320 56 Q298 44 276 56" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-dasharray="4,3"/>';
-    svg += '<polygon points="274,56 282,51 281,61" fill="#fbbf24"/>';
-    svg += '<text x="299" y="42" text-anchor="middle" fill="#fde047" font-size="12" font-weight="900">借' + need + '</text>';
-    // 右侧小数分组：前 need 颗虚线标出凑十，剩余 rem 颗留右侧
-    svg += '<text x="454" y="21" text-anchor="middle" fill="#fdba74" font-size="13" font-weight="900">把 ' + small + ' 拆成 ' + need + ' 和 ' + rem + '</text>';
-    svg += '<rect x="330" y="28" width="246" height="60" rx="12" fill="rgba(251,146,60,0.08)" stroke="rgba(251,146,60,0.42)" stroke-width="1.6"/>';
+    // 中间纯箭头 + 数字
+    svg += '<path d="M326 48 Q302 32 280 48" fill="none" stroke="#fbbf24" stroke-width="2.8" stroke-dasharray="4,3"/>';
+    svg += '<polygon points="278,49 288,43 286,54" fill="#fbbf24"/>';
+    svg += '<circle cx="303" cy="68" r="14" fill="rgba(251,191,36,0.22)" stroke="#fbbf24" stroke-width="1.8"/>';
+    svg += '<text x="303" y="74" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900">+' + need + '</text>';
+    // 右侧圆点分组
+    svg += '<rect x="332" y="12" width="248" height="76" rx="12" fill="rgba(251,146,60,0.08)" stroke="rgba(251,146,60,0.48)" stroke-width="2"/>';
     for (var j = 0; j < small; j++) {
       var rcol = j % 5, rrow = Math.floor(j / 5);
-      var rx = 354 + rcol * 44, ry = 43 + rrow * 28;
+      var rx = 358 + rcol * 46, ry = 33 + rrow * 34;
       var moved = j < need;
       if (moved && isExplain) {
-        svg += '<circle cx="' + rx + '" cy="' + ry + '" r="8.5" fill="none" stroke="#fb923c" stroke-dasharray="3,2" stroke-width="1.6" opacity="0.45"/>';
+        svg += '<circle cx="' + rx + '" cy="' + ry + '" r="9.5" fill="none" stroke="#fb923c" stroke-dasharray="3,2" stroke-width="1.8" opacity="0.45"/>';
       } else {
-        svg += '<circle class="' + (moved ? 'svg-diff-blink' : '') + '" cx="' + rx + '" cy="' + ry + '" r="9.5" fill="' + (moved ? '#fbbf24' : '#fb923c') + '"/>';
+        svg += '<circle class="' + (moved ? 'svg-diff-blink' : '') + '" cx="' + rx + '" cy="' + ry + '" r="10.5" fill="' + (moved ? '#fbbf24' : '#fb923c') + '"/>';
       }
     }
-    // 底部口诀脚手架（做题态绝不剧透最终得数）
+    // 底部超大极简算式（无难字）
     if (isExplain) {
-      svg += '<rect class="svg-pop-in" x="115" y="98" width="370" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
-      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="15" font-weight="900">凑十法：' + big + ' + ' + need + ' = 10，10 + ' + rem + ' = ' + sum + '</text>';
+      svg += '<rect class="svg-pop-in" x="90" y="96" width="420" height="28" rx="14" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="18" font-weight="900">' + big + ' + ' + need + ' = 10   →   10 + ' + rem + ' = ' + sum + '</text>';
     } else {
-      svg += '<rect x="120" y="98" width="360" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
-      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">凑十法：' + big + ' + ' + need + ' = 10，再算 10 + ' + rem + ' = ？</text>';
+      svg += '<rect x="95" y="96" width="410" height="28" rx="14" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">' + big + ' + ' + need + ' = 10   →   10 + ' + rem + ' = ？</text>';
     }
     svg += '</svg>';
     return svg;
   }
 
+  // 破十法（去长文字，10 颗划掉 b 颗 + 剩下合起来 + 超大算式）
   function renderMathBorrow10(v, isExplain) {
     var a = parseInt(v.a, 10) || 15;
     var b = parseInt(v.b, 10) || 8;
@@ -453,89 +516,317 @@
     var ans = a - b;
     var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
     svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
-    svg += '<text x="150" y="21" text-anchor="middle" fill="#fca5a5" font-size="13" font-weight="900">先把 10 里面减掉 ' + b + '（剩 ' + tenLeft + '）</text>';
-    // 左侧 10 格十格阵：先划掉后 b 颗，留下前 tenLeft 颗
+    // 左侧 10 格阵：绿色保留 tenLeft 颗，红色打叉划掉 b 颗
+    svg += '<rect x="20" y="12" width="256" height="76" rx="12" fill="rgba(52,211,153,0.06)" stroke="rgba(148,163,184,0.45)" stroke-width="1.8"/>';
     for (var i = 0; i < 10; i++) {
       var col = i % 5, row = Math.floor(i / 5);
-      var gx = 28 + col * 48, gy = 28 + row * 32;
-      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="28" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>';
-      var cx = gx + 22, cy = gy + 14;
+      var gx = 30 + col * 48, gy = 18 + row * 33;
+      svg += '<rect x="' + gx + '" y="' + gy + '" width="44" height="29" rx="7" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.32)" stroke-width="1.5"/>';
+      var cx = gx + 22, cy = gy + 14.5;
       if (i < tenLeft) {
-        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9.5" fill="#34d399"/>';
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="10.5" fill="#34d399"/>';
       } else {
         svg += '<g class="' + (isExplain ? 'svg-fly-away' : '') + '">';
-        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9.5" fill="#f87171" opacity="0.72"/>';
-        svg += '<line x1="' + (cx - 10) + '" y1="' + (cy - 9) + '" x2="' + (cx + 10) + '" y2="' + (cy + 9) + '" stroke="#fee2e2" stroke-width="2.4" stroke-linecap="round"/>';
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#f87171" opacity="0.65"/>';
+        svg += '<line x1="' + (cx - 11) + '" y1="' + (cy - 10) + '" x2="' + (cx + 11) + '" y2="' + (cy + 10) + '" stroke="#fee2e2" stroke-width="2.8" stroke-linecap="round"/>';
         svg += '</g>';
       }
     }
-    svg += '<text x="300" y="64" text-anchor="middle" fill="#fde047" font-size="22" font-weight="900">+</text>';
-    // 右侧剩余个位 ones 颗
-    svg += '<text x="454" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">原来剩下的个位：' + ones + '</text>';
-    svg += '<rect x="330" y="28" width="246" height="60" rx="12" fill="rgba(56,189,248,0.10)" stroke="rgba(56,189,248,0.45)" stroke-width="1.6"/>';
+    svg += '<circle cx="304" cy="50" r="15" fill="rgba(251,191,36,0.2)" stroke="#fbbf24" stroke-width="2"/>';
+    svg += '<text x="304" y="57" text-anchor="middle" fill="#fde047" font-size="22" font-weight="900">+</text>';
+    // 右侧原来的 ones 颗蓝球
+    svg += '<rect x="332" y="12" width="248" height="76" rx="12" fill="rgba(56,189,248,0.10)" stroke="rgba(56,189,248,0.48)" stroke-width="2"/>';
     for (var j = 0; j < ones; j++) {
       var rcol = j % 5, rrow = Math.floor(j / 5);
-      var rx = 354 + rcol * 44, ry = 43 + rrow * 28;
-      svg += '<circle cx="' + rx + '" cy="' + ry + '" r="9.5" fill="#38bdf8"/>';
+      var rx = 358 + rcol * 46, ry = 33 + rrow * 34;
+      svg += '<circle cx="' + rx + '" cy="' + ry + '" r="10.5" fill="#38bdf8"/>';
     }
     if (isExplain) {
-      svg += '<rect class="svg-pop-in" x="105" y="98" width="390" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
-      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="15" font-weight="900">破十法：10 - ' + b + ' = ' + tenLeft + '，' + tenLeft + ' + ' + ones + ' = ' + ans + '</text>';
+      svg += '<rect class="svg-pop-in" x="90" y="96" width="420" height="28" rx="14" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="18" font-weight="900">10 - ' + b + ' = ' + tenLeft + '   →   ' + tenLeft + ' + ' + ones + ' = ' + ans + '</text>';
     } else {
-      svg += '<rect x="110" y="98" width="380" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
-      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">破十法：10 - ' + b + ' = ' + tenLeft + '，再算 ' + tenLeft + ' + ' + ones + ' = ？</text>';
+      svg += '<rect x="95" y="96" width="410" height="28" rx="14" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>';
+      svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">10 - ' + b + ' = ' + tenLeft + '   →   ' + tenLeft + ' + ' + ones + ' = ？</text>';
     }
     svg += '</svg>';
     return svg;
   }
 
+  // 两位数进退位（彻底去掉大段难字！直观画：整十小棒 + 拆开 10 颗圆点划掉/凑十 + 超大纯算式）
   function renderMathTwoDigit(v, isExplain) {
-    var a = parseInt(v.a, 10) || 25;
-    var b = parseInt(v.b, 10) || 7;
+    var a = parseInt(v.a, 10) || 24;
+    var b = parseInt(v.b, 10) || 9;
     var isAdd = v.op === '+';
     var tens = Math.floor(a / 10);
     var ones = a % 10;
     var ans = isAdd ? (a + b) : (a - b);
     var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
     svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
-    // 左侧：整十捆
-    var tenShown = Math.min(tens, 5);
-    svg += '<text x="128" y="21" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">十位：' + tens + ' 捆十（' + (tens * 10) + '）</text>';
-    svg += '<rect x="18" y="28" width="220" height="60" rx="12" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.4)" stroke-width="1.6"/>';
-    for (var t = 0; t < tenShown; t++) {
-      var bx = 30 + t * 40;
-      var borrowed = (!isAdd && t === tenShown - 1);
-      svg += '<rect class="' + (borrowed ? 'svg-diff-blink' : '') + '" x="' + bx + '" y="36" width="32" height="44" rx="7" fill="' + (borrowed ? 'rgba(251,191,36,0.22)' : 'rgba(56,189,248,0.28)') + '" stroke="' + (borrowed ? '#fbbf24' : '#38bdf8') + '" stroke-width="1.8"/>';
-      svg += '<text x="' + (bx + 16) + '" y="64" text-anchor="middle" fill="' + (borrowed ? '#fde047' : '#e0f2fe') + '" font-size="14" font-weight="900">10</text>';
-    }
-    // 右侧：个位操作区
+
     if (isAdd) {
+      // 进位加（例 27 + 6）：左=2捆10，右=7蓝点 + 6橙点（凑十进 1）
+      var tenShownA = Math.min(tens, 5);
+      svg += '<rect x="16" y="12" width="194" height="76" rx="12" fill="rgba(56,189,248,0.09)" stroke="#38bdf8" stroke-width="1.8"/>';
+      for (var ta = 0; ta < tenShownA; ta++) {
+        var bxa = 26 + ta * 36;
+        svg += '<rect x="' + bxa + '" y="22" width="30" height="56" rx="8" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2"/>';
+        svg += '<text x="' + (bxa + 15) + '" y="56" text-anchor="middle" fill="#e0f2fe" font-size="15" font-weight="900">10</text>';
+      }
+      svg += '<circle cx="228" cy="50" r="13" fill="rgba(251,191,36,0.2)" stroke="#fbbf24" stroke-width="1.8"/>';
+      svg += '<text x="228" y="56" text-anchor="middle" fill="#fde047" font-size="19" font-weight="900">+</text>';
+      svg += '<rect x="246" y="12" width="338" height="76" rx="12" fill="rgba(251,146,60,0.09)" stroke="#fb923c" stroke-width="1.8"/>';
+      svg += drawIconCluster('circle', ones, 254, 18, 146, 64, '#38bdf8');
+      svg += '<text x="412" y="57" text-anchor="middle" fill="#fde047" font-size="22" font-weight="900">+</text>';
+      svg += drawIconCluster('circle', b, 426, 18, 150, 64, '#fb923c');
       var onesSum = ones + b;
-      svg += '<text x="414" y="21" text-anchor="middle" fill="#fdba74" font-size="13" font-weight="900">个位满十进 1：' + ones + ' + ' + b + '</text>';
-      svg += '<rect x="256" y="28" width="326" height="60" rx="12" fill="rgba(251,146,60,0.09)" stroke="rgba(251,146,60,0.45)" stroke-width="1.6"/>';
-      svg += drawIconCluster('star', ones, 264, 32, 146, 52, '#38bdf8');
-      svg += '<text x="418" y="64" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">+</text>';
-      svg += drawIconCluster('star', b, 430, 32, 144, 52, '#fb923c');
       if (isExplain) {
-        svg += '<rect class="svg-pop-in" x="85" y="98" width="430" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
-        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="900">进位加法：' + ones + ' + ' + b + ' = ' + onesSum + '，再加 ' + (tens * 10) + ' = ' + ans + '</text>';
+        svg += '<rect class="svg-pop-in" x="75" y="96" width="450" height="28" rx="14" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="18" font-weight="900">' + ones + ' + ' + b + ' = ' + onesSum + '   →   ' + (tens * 10) + ' + ' + onesSum + ' = ' + ans + '</text>';
       } else {
-        svg += '<rect x="95" y="98" width="410" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
-        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">先算个位 ' + ones + ' + ' + b + '（满十进 1），再加十位 ' + (tens * 10) + ' = ？</text>';
+        svg += '<rect x="85" y="96" width="430" height="28" rx="14" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">' + ones + ' + ' + b + ' = ' + onesSum + '   →   ' + (tens * 10) + ' + ' + onesSum + ' = ？</text>';
       }
     } else {
-      var borrowPool = 10 + ones;
-      var remTens = (tens - 1) * 10;
-      svg += '<text x="414" y="21" text-anchor="middle" fill="#fca5a5" font-size="13" font-weight="900">个位 ' + ones + ' 不够减 ' + b + '，向十位借 1 捆变 ' + borrowPool + '</text>';
-      svg += '<rect x="256" y="28" width="326" height="60" rx="12" fill="rgba(248,113,113,0.09)" stroke="rgba(248,113,113,0.45)" stroke-width="1.6"/>';
-      svg += '<text x="419" y="54" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900">拆开 1 捆十：10 + ' + ones + ' = ' + borrowPool + '</text>';
-      svg += '<text x="419" y="76" text-anchor="middle" fill="#cbd5e1" font-size="14" font-weight="800">还剩 ' + (tens - 1) + ' 捆十（' + remTens + '） · 先算 ' + borrowPool + ' - ' + b + '</text>';
+      // 退位减（例 24 - 9）：左=留下的(tens-1)捆10；中=拆开的 1 捆(10颗圆点里划掉 b 颗，留 10-b 颗亮绿)；右=原来的 ones 颗蓝点
+      var keepTens = Math.max(0, tens - 1);
+      var tenLeft2 = Math.max(0, 10 - b);
+      var remTens2 = keepTens * 10;
+      var onesAfter = tenLeft2 + ones;
+      // 1) 左区：留下的整十捆（如 1 捆 10）
+      svg += '<rect x="14" y="12" width="128" height="76" rx="12" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="1.8"/>';
+      var showKeep = Math.min(keepTens, 3);
+      var kStartX = 14 + (128 - showKeep * 36) / 2 + 3;
+      for (var tk = 0; tk < showKeep; tk++) {
+        var kx = kStartX + tk * 36;
+        svg += '<rect x="' + kx + '" y="22" width="30" height="56" rx="8" fill="rgba(56,189,248,0.32)" stroke="#38bdf8" stroke-width="2"/>';
+        svg += '<text x="' + (kx + 15) + '" y="56" text-anchor="middle" fill="#e0f2fe" font-size="15" font-weight="900">10</text>';
+      }
+      if (keepTens > 3) {
+        svg += '<text x="78" y="84" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="900">' + remTens2 + '</text>';
+      }
+      // 2) 中区：拆开的 1 捆 10 颗圆点，划掉 b 颗红叉，留下 tenLeft2 颗亮绿！
+      svg += '<rect x="154" y="12" width="234" height="76" rx="12" fill="rgba(251,191,36,0.07)" stroke="#fbbf24" stroke-dasharray="5,3" stroke-width="2"/>';
+      for (var di = 0; di < 10; di++) {
+        var dcol = di % 5, drow = Math.floor(di / 5);
+        var dcx = 180 + dcol * 44, dcy = 33 + drow * 34;
+        if (di < tenLeft2) {
+          svg += '<circle cx="' + dcx + '" cy="' + dcy + '" r="10.5" fill="#34d399"/>';
+        } else {
+          svg += '<g class="' + (isExplain ? 'svg-fly-away' : '') + '">';
+          svg += '<circle cx="' + dcx + '" cy="' + dcy + '" r="10" fill="#f87171" opacity="0.68"/>';
+          svg += '<line x1="' + (dcx - 10) + '" y1="' + (dcy - 9) + '" x2="' + (dcx + 10) + '" y2="' + (dcy + 9) + '" stroke="#fee2e2" stroke-width="2.6" stroke-linecap="round"/>';
+          svg += '</g>';
+        }
+      }
+      // 3) 右区：原来的 ones 颗橙点
+      svg += '<text x="404" y="56" text-anchor="middle" fill="#fde047" font-size="22" font-weight="900">+</text>';
+      svg += '<rect x="420" y="12" width="166" height="76" rx="12" fill="rgba(251,146,60,0.10)" stroke="#fb923c" stroke-width="1.8"/>';
+      svg += drawIconCluster('circle', ones, 428, 18, 150, 64, '#fb923c');
+      // 底部超大极简纯算式（一年级零障碍！）
       if (isExplain) {
-        svg += '<rect class="svg-pop-in" x="80" y="98" width="440" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
-        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="900">退位减法：' + borrowPool + ' - ' + b + ' = ' + (borrowPool - b) + '，再加 ' + remTens + ' = ' + ans + '</text>';
+        svg += '<rect class="svg-pop-in" x="48" y="96" width="504" height="28" rx="14" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#ecfdf5" font-size="17" font-weight="900">10 - ' + b + ' = ' + tenLeft2 + '   →   ' + tenLeft2 + ' + ' + ones + ' = ' + onesAfter + '   →   ' + remTens2 + ' + ' + onesAfter + ' = ' + ans + '</text>';
       } else {
-        svg += '<rect x="88" y="98" width="424" height="26" rx="13" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
-        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">退位减法：先算 ' + borrowPool + ' - ' + b + '，再加上剩下的 ' + remTens + ' = ？</text>';
+        svg += '<rect x="60" y="96" width="480" height="28" rx="14" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>';
+        svg += '<text x="300" y="116" text-anchor="middle" fill="#fde047" font-size="17" font-weight="900">10 - ' + b + ' = ' + tenLeft2 + '   →   ' + remTens2 + ' + ' + tenLeft2 + ' + ' + ones + ' = ？</text>';
+      }
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 一年级必考：看图列式大括号（求和 / 虚线圈走求部分 / 连加 / 连减）
+  function renderMathBracket(v, isExplain) {
+    var mode = v.mode || 'add';
+    var icon = v.icon || 'apple';
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    if (mode === 'add') {
+      var a = parseInt(v.a, 10) || 6, b = parseInt(v.b, 10) || 5;
+      svg += '<rect x="24" y="14" width="250" height="72" rx="12" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="2"/>';
+      svg += drawIconCluster(icon, a, 32, 18, 234, 64, '#38bdf8');
+      svg += '<rect x="326" y="14" width="250" height="72" rx="12" fill="rgba(251,146,60,0.10)" stroke="#fb923c" stroke-width="2"/>';
+      svg += drawIconCluster(icon, b, 334, 18, 234, 64, '#fb923c');
+      // 经典试卷大括号在底部带 ?
+      svg += '<path d="M28 92 Q28 102 42 102 L282 102 L300 112 L318 102 L558 102 Q572 102 572 92" fill="none" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2.6"/>';
+      svg += '<rect x="215" y="102" width="170" height="25" rx="12" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
+      svg += '<text x="300" y="120" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (a + ' + ' + b + ' = ' + (a + b)) : '？') + '</text>';
+    } else if (mode === 'sub') {
+      var total = parseInt(v.total, 10) || 12, sub = parseInt(v.sub, 10) || 4, left = Math.max(0, total - sub);
+      // 左侧剩 ?（答后显示），右侧虚线圈走并斜线划掉 sub 个
+      svg += '<rect x="24" y="14" width="290" height="70" rx="12" fill="rgba(52,211,153,0.09)" stroke="' + (isExplain ? '#34d399' : '#38bdf8') + '" stroke-width="2"/>';
+      svg += drawIconCluster(icon, left, 32, 18, 274, 62, isExplain ? '#34d399' : '#38bdf8');
+      svg += '<rect x="330" y="14" width="246" height="70" rx="12" fill="rgba(248,113,113,0.10)" stroke="#f87171" stroke-dasharray="7,4" stroke-width="2.4"/>';
+      svg += drawIconCluster(icon, sub, 338, 18, 230, 62, '#f87171', { splitIndex: 0, crossFrom: 0, cls2: isExplain ? 'svg-fly-away' : '' });
+      // 底部大括号标总数 total
+      svg += '<path d="M28 90 Q28 100 42 100 L282 100 L300 109 L318 100 L558 100 Q572 100 572 90" fill="none" stroke="#fbbf24" stroke-width="2.4"/>';
+      svg += '<rect x="196" y="102" width="208" height="25" rx="12" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
+      svg += '<text x="300" y="120" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (total + ' - ' + sub + ' = ' + left) : ('一共 ' + total + ' 个')) + '</text>';
+    } else if (mode === 'chain_sub') {
+      var t3 = parseInt(v.total, 10) || 10, s1 = parseInt(v.s1, 10) || 3, s2 = parseInt(v.s2, 10) || 2, rem3 = Math.max(0, t3 - s1 - s2);
+      svg += '<rect x="20" y="14" width="206" height="70" rx="12" fill="rgba(52,211,153,0.09)" stroke="#34d399" stroke-width="2"/>';
+      svg += drawIconCluster(icon, rem3, 28, 18, 190, 62, '#34d399');
+      svg += '<rect x="238" y="14" width="166" height="70" rx="12" fill="rgba(251,146,60,0.10)" stroke="#fb923c" stroke-dasharray="6,4" stroke-width="2"/>';
+      svg += drawIconCluster(icon, s1, 246, 18, 150, 62, '#fb923c', { splitIndex: 0, crossFrom: 0 });
+      svg += '<rect x="416" y="14" width="164" height="70" rx="12" fill="rgba(248,113,113,0.10)" stroke="#f87171" stroke-dasharray="6,4" stroke-width="2"/>';
+      svg += drawIconCluster(icon, s2, 424, 18, 148, 62, '#f87171', { splitIndex: 0, crossFrom: 0 });
+      svg += '<rect x="165" y="96" width="270" height="27" rx="13" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
+      svg += '<text x="300" y="115" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (t3 + ' - ' + s1 + ' - ' + s2 + ' = ' + rem3) : ('一共 ' + t3 + ' 个 · 划掉 ' + s1 + ' 又划掉 ' + s2)) + '</text>';
+    } else {
+      // chain_add 连加三组
+      var c1 = parseInt(v.a, 10) || 3, c2 = parseInt(v.b, 10) || 4, c3 = parseInt(v.c, 10) || 2;
+      svg += '<rect x="18" y="14" width="176" height="70" rx="12" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="2"/>';
+      svg += drawIconCluster(icon, c1, 24, 18, 164, 62, '#38bdf8');
+      svg += '<rect x="212" y="14" width="176" height="70" rx="12" fill="rgba(251,146,60,0.10)" stroke="#fb923c" stroke-width="2"/>';
+      svg += drawIconCluster(icon, c2, 218, 18, 164, 62, '#fb923c');
+      svg += '<rect x="406" y="14" width="176" height="70" rx="12" fill="rgba(52,211,153,0.10)" stroke="#34d399" stroke-width="2"/>';
+      svg += drawIconCluster(icon, c3, 412, 18, 164, 62, '#34d399');
+      svg += '<path d="M24 90 Q24 100 38 100 L282 100 L300 109 L318 100 L562 100 Q576 100 576 90" fill="none" stroke="#fbbf24" stroke-width="2.4"/>';
+      svg += '<rect x="175" y="102" width="250" height="25" rx="12" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
+      svg += '<text x="300" y="120" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (c1 + ' + ' + c2 + ' + ' + c3 + ' = ' + (c1 + c2 + c3)) : '？') + '</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 一年级必考：大表盘钟表认读（整时 / 半时 / 刚过 / 快到）
+  function renderMathClock(v, isExplain) {
+    var hour = parseInt(v.hour, 10) || 3;
+    var minute = parseInt(v.minute, 10) || 0;
+    var cx = 300, cy = 66, r = 56;
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    // 表盘外圈
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fefce8" stroke="#f59e0b" stroke-width="4.5"/>';
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r - 4) + '" fill="none" stroke="#fde68a" stroke-width="1.5"/>';
+    // 12 个数字与刻度
+    for (var n = 1; n <= 12; n++) {
+      var ang = (n * 30 - 90) * Math.PI / 180;
+      var tx = cx + Math.cos(ang) * (r - 14);
+      var ty = cy + Math.sin(ang) * (r - 14) + 4.5;
+      var k1x = cx + Math.cos(ang) * (r - 5), k1y = cy + Math.sin(ang) * (r - 5);
+      var k2x = cx + Math.cos(ang) * (r - 1), k2y = cy + Math.sin(ang) * (r - 1);
+      svg += '<line x1="' + k1x.toFixed(1) + '" y1="' + k1y.toFixed(1) + '" x2="' + k2x.toFixed(1) + '" y2="' + k2y.toFixed(1) + '" stroke="#92400e" stroke-width="' + (n % 3 === 0 ? '2.4' : '1.4') + '"/>';
+      svg += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" fill="#1e293b" font-size="' + (n % 3 === 0 ? '13' : '11') + '" font-weight="900">' + n + '</text>';
+    }
+    // 分针（蓝长针）
+    var mAng = (minute * 6 - 90) * Math.PI / 180;
+    var mx = cx + Math.cos(mAng) * 39, my = cy + Math.sin(mAng) * 39;
+    svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + mx.toFixed(1) + '" y2="' + my.toFixed(1) + '" stroke="#2563eb" stroke-width="3.6" stroke-linecap="round"/>';
+    // 时针（红短粗针）
+    var hVal = (hour % 12) + (minute / 60);
+    var hAng = (hVal * 30 - 90) * Math.PI / 180;
+    var hx = cx + Math.cos(hAng) * 26, hy = cy + Math.sin(hAng) * 26;
+    svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + hx.toFixed(1) + '" y2="' + hy.toFixed(1) + '" stroke="#dc2626" stroke-width="5.2" stroke-linecap="round"/>';
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>';
+    // 两侧图例：红短=时，蓝长=分
+    svg += '<rect x="34" y="42" width="142" height="48" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(148,163,184,0.28)" stroke-width="1.5"/>';
+    svg += '<line x1="48" y1="57" x2="72" y2="57" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round"/>';
+    svg += '<text x="82" y="62" fill="#fca5a5" font-size="13" font-weight="900">短针 = 时</text>';
+    svg += '<line x1="48" y1="77" x2="76" y2="77" stroke="#3b82f6" stroke-width="3.2" stroke-linecap="round"/>';
+    svg += '<text x="82" y="81" fill="#93c5fd" font-size="13" font-weight="900">长针 = 分</text>';
+    if (isExplain && v.answerLabel) {
+      svg += '<rect class="svg-pop-in" x="420" y="46" width="150" height="40" rx="12" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      svg += '<text x="495" y="72" text-anchor="middle" fill="#ecfdf5" font-size="18" font-weight="900">' + esc(v.answerLabel) + '</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 一年级必考：认识平面/立体图形 & 数图形
+  function renderMathShape(v, isExplain) {
+    var mode = v.mode || 'single';
+    var shape = v.shape || 'triangle';
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+
+    function drawOneShape(sh, cx, cy, col) {
+      if (sh === 'square') {
+        return '<rect x="' + (cx - 34) + '" y="' + (cy - 34) + '" width="68" height="68" rx="3" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="3.5"/>';
+      }
+      if (sh === 'rect') {
+        return '<rect x="' + (cx - 56) + '" y="' + (cy - 30) + '" width="112" height="60" rx="3" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="3.5"/>';
+      }
+      if (sh === 'triangle') {
+        return '<polygon points="' + cx + ',' + (cy - 38) + ' ' + (cx - 46) + ',' + (cy + 34) + ' ' + (cx + 46) + ',' + (cy + 34) + '" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="3.5" stroke-linejoin="round"/>';
+      }
+      if (sh === 'circle') {
+        return '<circle cx="' + cx + '" cy="' + cy + '" r="36" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="3.5"/>';
+      }
+      if (sh === 'parallelogram') {
+        return '<polygon points="' + (cx - 32) + ',' + (cy - 28) + ' ' + (cx + 56) + ',' + (cy - 28) + ' ' + (cx + 32) + ',' + (cy + 28) + ' ' + (cx - 56) + ',' + (cy + 28) + '" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="3.5" stroke-linejoin="round"/>';
+      }
+      if (sh === 'cube') {
+        return '<g>' +
+          '<rect x="' + (cx - 30) + '" y="' + (cy - 18) + '" width="50" height="50" fill="' + col + '" fill-opacity="0.34" stroke="' + col + '" stroke-width="3"/>' +
+          '<polygon points="' + (cx - 30) + ',' + (cy - 18) + ' ' + (cx - 12) + ',' + (cy - 36) + ' ' + (cx + 38) + ',' + (cy - 36) + ' ' + (cx + 20) + ',' + (cy - 18) + '" fill="' + col + '" fill-opacity="0.52" stroke="' + col + '" stroke-width="2.6"/>' +
+          '<polygon points="' + (cx + 20) + ',' + (cy - 18) + ' ' + (cx + 38) + ',' + (cy - 36) + ' ' + (cx + 38) + ',' + (cy + 14) + ' ' + (cx + 20) + ',' + (cy + 32) + '" fill="' + col + '" fill-opacity="0.20" stroke="' + col + '" stroke-width="2.6"/>' +
+          '</g>';
+      }
+      if (sh === 'cuboid') {
+        return '<g>' +
+          '<rect x="' + (cx - 52) + '" y="' + (cy - 14) + '" width="86" height="44" fill="' + col + '" fill-opacity="0.34" stroke="' + col + '" stroke-width="3"/>' +
+          '<polygon points="' + (cx - 52) + ',' + (cy - 14) + ' ' + (cx - 34) + ',' + (cy - 32) + ' ' + (cx + 52) + ',' + (cy - 32) + ' ' + (cx + 34) + ',' + (cy - 14) + '" fill="' + col + '" fill-opacity="0.52" stroke="' + col + '" stroke-width="2.6"/>' +
+          '<polygon points="' + (cx + 34) + ',' + (cy - 14) + ' ' + (cx + 52) + ',' + (cy - 32) + ' ' + (cx + 52) + ',' + (cy + 12) + ' ' + (cx + 34) + ',' + (cy + 30) + '" fill="' + col + '" fill-opacity="0.20" stroke="' + col + '" stroke-width="2.6"/>' +
+          '</g>';
+      }
+      if (sh === 'cylinder') {
+        return '<g>' +
+          '<path d="M' + (cx - 28) + ' ' + (cy - 24) + ' L' + (cx - 28) + ' ' + (cy + 24) + ' A28 11 0 0 0 ' + (cx + 28) + ' ' + (cy + 24) + ' L' + (cx + 28) + ' ' + (cy - 24) + ' Z" fill="' + col + '" fill-opacity="0.30" stroke="' + col + '" stroke-width="3"/>' +
+          '<ellipse cx="' + cx + '" cy="' + (cy - 24) + '" rx="28" ry="11" fill="' + col + '" fill-opacity="0.55" stroke="' + col + '" stroke-width="3"/>' +
+          '</g>';
+      }
+      // sphere 球
+      return '<g>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="35" fill="' + col + '" fill-opacity="0.32" stroke="' + col + '" stroke-width="3.2"/>' +
+        '<ellipse cx="' + cx + '" cy="' + cy + '" rx="35" ry="11" fill="none" stroke="' + col + '" stroke-dasharray="4,3" stroke-width="1.8" opacity="0.75"/>' +
+        '<circle cx="' + (cx - 12) + '" cy="' + (cy - 12) + '" r="8" fill="#fff" opacity="0.35"/>' +
+        '</g>';
+    }
+
+    if (mode === 'count_tri') {
+      // 经典数三角形（2拼=3个，或3拼=6个）
+      var parts = parseInt(v.parts, 10) || 2;
+      svg += '<polygon points="300,16 170,114 430,114" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="3.2" stroke-linejoin="round"/>';
+      if (parts === 2) {
+        svg += '<line x1="300" y1="16" x2="300" y2="114" stroke="#fbbf24" stroke-width="3"/>';
+        if (isExplain) {
+          svg += '<text x="255" y="92" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900">①</text>';
+          svg += '<text x="345" y="92" text-anchor="middle" fill="#fde047" font-size="16" font-weight="900">②</text>';
+          svg += '<text x="510" y="72" text-anchor="middle" fill="#6ee7b7" font-size="16" font-weight="900">2小 + 1大 = 3</text>';
+        }
+      } else {
+        svg += '<line x1="300" y1="16" x2="256" y2="114" stroke="#fbbf24" stroke-width="2.8"/>';
+        svg += '<line x1="300" y1="16" x2="344" y2="114" stroke="#fbbf24" stroke-width="2.8"/>';
+        if (isExplain) {
+          svg += '<text x="515" y="72" text-anchor="middle" fill="#6ee7b7" font-size="16" font-weight="900">3 + 2 + 1 = 6</text>';
+        }
+      }
+    } else if (mode === 'count_rect') {
+      // 田字格或并排数长方形/正方形
+      var colsR = parseInt(v.cols, 10) || 2;
+      if (colsR === 2) {
+        svg += '<rect x="180" y="24" width="240" height="84" fill="rgba(52,211,153,0.15)" stroke="#34d399" stroke-width="3.2"/>';
+        svg += '<line x1="300" y1="24" x2="300" y2="108" stroke="#fbbf24" stroke-width="3"/>';
+        if (isExplain) {
+          svg += '<text x="240" y="72" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">①</text>';
+          svg += '<text x="360" y="72" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">②</text>';
+          svg += '<text x="515" y="72" text-anchor="middle" fill="#6ee7b7" font-size="16" font-weight="900">2小 + 1大 = 3</text>';
+        }
+      } else {
+        svg += '<rect x="230" y="18" width="140" height="96" fill="rgba(167,139,250,0.15)" stroke="#a78bfa" stroke-width="3.2"/>';
+        svg += '<line x1="300" y1="18" x2="300" y2="114" stroke="#fbbf24" stroke-width="2.6"/>';
+        svg += '<line x1="230" y1="66" x2="370" y2="66" stroke="#fbbf24" stroke-width="2.6"/>';
+        if (isExplain) {
+          svg += '<text x="485" y="72" text-anchor="middle" fill="#6ee7b7" font-size="16" font-weight="900">4小 + 1大 = 5</text>';
+        }
+      }
+    } else {
+      var colMap = { square: '#38bdf8', rect: '#34d399', triangle: '#fbbf24', circle: '#f472b6', parallelogram: '#a78bfa', cube: '#38bdf8', cuboid: '#34d399', cylinder: '#fb923c', sphere: '#f472b6' };
+      svg += drawOneShape(shape, 300, 66, colMap[shape] || '#38bdf8');
+      if (isExplain && v.answerLabel) {
+        svg += '<rect class="svg-pop-in" x="424" y="46" width="148" height="40" rx="12" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+        svg += '<text x="498" y="72" text-anchor="middle" fill="#ecfdf5" font-size="17" font-weight="900">' + esc(v.answerLabel) + '</text>';
       }
     }
     svg += '</svg>';
@@ -567,6 +858,9 @@
     if (t === 'math_carry10') return '<div class="sotv-visual-card">' + renderMathCarry10(visual, isExplain) + '</div>';
     if (t === 'math_borrow10') return '<div class="sotv-visual-card">' + renderMathBorrow10(visual, isExplain) + '</div>';
     if (t === 'math_twodigit') return '<div class="sotv-visual-card">' + renderMathTwoDigit(visual, isExplain) + '</div>';
+    if (t === 'math_bracket') return '<div class="sotv-visual-card">' + renderMathBracket(visual, isExplain) + '</div>';
+    if (t === 'math_clock') return '<div class="sotv-visual-card">' + renderMathClock(visual, isExplain) + '</div>';
+    if (t === 'math_shape') return '<div class="sotv-visual-card">' + renderMathShape(visual, isExplain) + '</div>';
     if (t === 'story_scene') return renderStoryScene(visual, isExplain);
     return '';
   }

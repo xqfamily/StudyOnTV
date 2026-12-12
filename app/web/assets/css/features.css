@@ -117,24 +117,30 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
   -webkit-transition: color 0.12s ease, background 0.12s ease, opacity 0.12s ease, -webkit-transform 0.12s ease;
   transition: color 0.12s ease, background 0.12s ease, opacity 0.12s ease, transform 0.12s ease;
 }
-.sotv-iruby.sotv-k-wait {
+.sotv-iruby.sotv-k-wait,
+.sotv-ruby.sotv-k-wait {
   opacity: 0.62;
 }
-.sotv-iruby.sotv-k-done {
+.sotv-iruby.sotv-k-done,
+.sotv-ruby.sotv-k-done {
   opacity: 1;
 }
-.sotv-iruby.sotv-k-done .sotv-iruby-hz {
+.sotv-iruby.sotv-k-done .sotv-iruby-hz,
+.sotv-ruby.sotv-k-done .sotv-ruby-hz {
   color: #a7f3d0;
 }
-.sotv-iruby.sotv-k-now {
+.sotv-iruby.sotv-k-now,
+.sotv-ruby.sotv-k-now {
   opacity: 1;
   background: rgba(251, 191, 36, 0.30);
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72);
+  border-radius: 6px;
   -webkit-transform: scale(1.1);
   transform: scale(1.1);
   z-index: 2;
 }
-.sotv-iruby.sotv-k-now .sotv-iruby-hz {
+.sotv-iruby.sotv-k-now .sotv-iruby-hz,
+.sotv-ruby.sotv-k-now .sotv-ruby-hz {
   color: #fde047;
   font-weight: 900;
 }
@@ -142,7 +148,12 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
 .sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-ini,
 .sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-med,
 .sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-fin,
-.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-whole {
+.sotv-iruby.sotv-k-now .sotv-iruby-py .sotv-py-whole,
+.sotv-ruby.sotv-k-now .sotv-ruby-py,
+.sotv-ruby.sotv-k-now .sotv-ruby-py .sotv-py-ini,
+.sotv-ruby.sotv-k-now .sotv-ruby-py .sotv-py-med,
+.sotv-ruby.sotv-k-now .sotv-ruby-py .sotv-py-fin,
+.sotv-ruby.sotv-k-now .sotv-ruby-py .sotv-py-whole {
   color: #fef08a;
 }
 /* 审题关键词醒目高亮（一共 / 还剩 / 比…多 / 前面 / 后面 等） */
@@ -849,7 +860,8 @@ html.tv-device .options.sotv-seq-options .btn[data-action="read-aloud"] {
   html .question-media-image, html.tv-device .question-media-image { max-height: 118px !important; }
   html .question-media img.pq-media-img,
   html .pq-media-img { width: 110px !important; height: 110px !important; max-width: 110px !important; max-height: 110px !important; border-radius: 14px; margin: 0 auto 2px; }
-  html .options, html.tv-device .options { gap: 10px 16px !important; }
+  html:not(.tv-device) .options { gap: 10px 16px !important; }
+  html.tv-device .options { gap: 0 !important; }
   html .option, html.tv-device .option { padding: 10px 16px !important; min-height: 54px !important; margin-bottom: 8px !important; font-size: 20px !important; border-radius: 12px !important; }
   html .option .letter, html.tv-device .option .letter { width: 32px !important; height: 32px !important; line-height: 32px !important; margin-right: 12px !important; font-size: 15px !important; border-radius: 8px !important; -webkit-flex-shrink: 0; flex-shrink: 0; }
   html .option .opt-text, html.tv-device .option .opt-text { font-size: 21px !important; line-height: 1.32 !important; }
