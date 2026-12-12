@@ -3,7 +3,68 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
-  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, optKaraokeTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, optKaraokeTimer, karaokeDelayTimer, optKaraokeDelayTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
+  var audioSyncGen = 0;
+  var audioMetaCache = {};
+  function probeAudioReady(url, callback) {
+    if (!url || !/^https?:\/\//.test(url)) { callback(0, false); return; }
+    var hit = audioMetaCache[url];
+    if (hit && hit.ready) {
+      callback(hit.durMs || 0, !!hit.played);
+      return;
+    }
+    try {
+      var xhr = new XMLHttpRequest();
+      var settled = false;
+      function finish(dur) {
+        if (settled) return;
+        settled = true;
+        audioMetaCache[url] = { ready: true, durMs: dur || 0, played: false };
+        callback(dur || 0, false);
+      }
+      xhr.open('HEAD', url, true);
+      xhr.timeout = 4800;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var dur = 0;
+        try { dur = parseInt(xhr.getResponseHeader('X-Audio-Duration-Ms') || '0', 10) || 0; } catch (e) {}
+        finish(dur);
+      };
+      xhr.onerror = function () { finish(0); };
+      xhr.ontimeout = function () { finish(0); };
+      xhr.send(null);
+    } catch (e) {
+      callback(0, false);
+    }
+  }
+  function prewarmOptionAudios(item) {
+    if (!item || !item.optionAudioMap) return;
+    var map = item.optionAudioMap;
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      var u = map[keys[i]];
+      if (u && /^https?:\/\//.test(u) && !audioMetaCache[u]) {
+        probeAudioReady(u, function () {});
+      }
+    }
+  }
+  function playSyncedAudioWithKaraoke(urls, onStartKaraoke) {
+    if (!urls || !urls.length) {
+      if (onStartKaraoke) onStartKaraoke(0, 140);
+      return;
+    }
+    var primaryUrl = urls[0];
+    var myGen = ++audioSyncGen;
+    probeAudioReady(primaryUrl, function (durMs, alreadyPlayed) {
+      if (myGen !== audioSyncGen || state.feedback) return;
+      playUrlQueue(urls);
+      if (audioMetaCache[primaryUrl]) audioMetaCache[primaryUrl].played = true;
+      else audioMetaCache[primaryUrl] = { ready: true, durMs: durMs || 0, played: true };
+      // 原生首次需下载已缓存 MP3(~25KB)+prepareAsync，二次直接读电视本地缓存
+      var startDelay = window.SOTVNative ? (alreadyPlayed ? 160 : 460) : 120;
+      if (onStartKaraoke) onStartKaraoke(durMs || 0, startDelay);
+    });
+  }
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
     try { if (bridge && typeof bridge[name] === 'function') return bridge[name].apply(bridge, args || []); } catch (e) {}
@@ -213,14 +274,24 @@
       var expectedId = item.id;
       autoAudioTimer = window.setTimeout(function () {
         if (state.round && state.round.question && state.round.question.id === expectedId && !state.feedback) {
-          playUrlQueue(autoQueue);
-          if (isStoryRead(item)) startStoryReadDwell(item, 0);
-          else startQuestionKaraoke(item);
+          if (isStoryRead(item)) {
+            playUrlQueue(autoQueue);
+            startStoryReadDwell(item, 0);
+          } else {
+            playSyncedAudioWithKaraoke(autoQueue, function (durMs, delayMs) {
+              if (state.round && state.round.question && state.round.question.id === expectedId && !state.feedback) {
+                startQuestionKaraoke(item, durMs, delayMs);
+              }
+            });
+          }
         }
-      }, 180);
+      }, 150);
     } else if (allowAuto) {
       readQuestionStem(item);
     }
+    window.setTimeout(function () {
+      if (state.round && state.round.question && state.round.question.id === item.id) prewarmOptionAudios(item);
+    }, 450);
     renderMedia(item);
     var options = $('qOptions'); options.innerHTML = '';
     var longest = 0;
@@ -756,35 +827,37 @@
     }
   }
   function stopOptionKaraoke(resetClasses) {
+    window.clearTimeout(optKaraokeDelayTimer);
+    optKaraokeDelayTimer = 0;
     window.clearInterval(optKaraokeTimer);
     optKaraokeTimer = 0;
     if (resetClasses) clearKaraokeClasses($('qOptions'));
   }
   function stopQuestionKaraoke(resetClasses) {
+    window.clearTimeout(karaokeDelayTimer);
+    karaokeDelayTimer = 0;
     window.clearInterval(karaokeTimer);
     karaokeTimer = 0;
     if (resetClasses) clearKaraokeClasses($('qText'));
     stopOptionKaraoke(resetClasses);
   }
-  function runElementKaraoke(container, expectId, isOption) {
+  function runElementKaraoke(container, expectId, isOption, audioDurMs, startDelayMs) {
     if (!container || !expectId || state.feedback) return;
     var nodes = container.querySelectorAll('.sotv-iruby, .sotv-ruby');
     if (!nodes || nodes.length < 2) return;
 
     var spd = parseFloat((state.config && state.config.readSpeed) || 1.0);
     if (isNaN(spd) || spd < 0.7 || spd > 1.35) spd = 1.0;
-    var charMs = Math.round(248 / spd);
-    var commaMs = Math.round(230 / spd);
-    var stopMs = Math.round(330 / spd);
 
-    var timeline = [];
-    var cursorMs = isOption ? 150 : 180;
+    // 按权重分配时间轴（字符 1.0，数字音节 1~2.5，逗号 0.85，句号问号 1.35），若后端给了真实 MP3 时长则严格贴合真实总时长！
+    var rawTimeline = [];
+    var totalUnits = 0;
     function walk(node) {
       if (!node) return;
       if (node.nodeType === 1) {
         if (node.classList && (node.classList.contains('sotv-iruby') || node.classList.contains('sotv-ruby'))) {
-          timeline.push({ el: node, start: cursorMs, end: cursorMs + charMs });
-          cursorMs += charMs;
+          rawTimeline.push({ el: node, startU: totalUnits, endU: totalUnits + 1.0 });
+          totalUnits += 1.0;
           return;
         }
         if (node.classList && node.classList.contains('letter')) return;
@@ -800,78 +873,104 @@
               numStr += txt.charAt(idx);
               idx++;
             }
-            var syl = numStr.length <= 1 ? 1 : (numStr.length === 2 ? 2 : 3);
-            cursorMs += syl * charMs;
+            totalUnits += (numStr.length <= 1 ? 1.0 : (numStr.length === 2 ? 1.8 : 2.6));
             continue;
           }
-          if ('，、：,'.indexOf(ch) >= 0) cursorMs += commaMs;
-          else if ('。？！；?!'.indexOf(ch) >= 0) cursorMs += stopMs;
-          else if (/[\u4e00-\u9fa5]/.test(ch)) cursorMs += charMs;
+          if ('，、：,'.indexOf(ch) >= 0) totalUnits += 0.85;
+          else if ('。？！；?!'.indexOf(ch) >= 0) totalUnits += 1.35;
+          else if (/[\u4e00-\u9fa5]/.test(ch)) totalUnits += 1.0;
           idx++;
         }
       }
     }
     walk(container);
-    if (timeline.length < 2) return;
+    if (rawTimeline.length < 2 || totalUnits <= 0) return;
 
-    for (var i = 0; i < timeline.length; i++) {
-      timeline[i].el.classList.add('sotv-k-wait');
+    var hasRealDur = audioDurMs && audioDurMs >= 350 && audioDurMs <= 30000;
+    var activeMs = hasRealDur
+      ? Math.max(400, Math.round((audioDurMs - 160) / spd))
+      : Math.round((totalUnits * 255) / spd);
+    var unitMs = activeMs / totalUnits;
+    var timeline = [];
+    for (var ti = 0; ti < rawTimeline.length; ti++) {
+      timeline.push({
+        el: rawTimeline[ti].el,
+        start: Math.round(rawTimeline[ti].startU * unitMs),
+        end: Math.round(rawTimeline[ti].endU * unitMs)
+      });
     }
-    var startAt = Date.now();
-    var totalEnd = cursorMs + 220;
 
-    var timerId = window.setInterval(function () {
+    var delay = Math.max(0, parseInt(startDelayMs, 10) || 0);
+    function beginRun() {
       if (!state.round || !state.round.question || state.round.question.id !== expectId || state.feedback || (isOption && !container.classList.contains('focused'))) {
-        if (isOption) stopOptionKaraoke(true); else stopQuestionKaraoke(true);
         return;
       }
-      var elapsed = Date.now() - startAt;
-      if (elapsed >= totalEnd) {
-        for (var k = 0; k < timeline.length; k++) {
-          var elFin = timeline[k].el;
-          elFin.classList.remove('sotv-k-wait');
-          elFin.classList.remove('sotv-k-now');
-          elFin.classList.add('sotv-k-done');
+      for (var i = 0; i < timeline.length; i++) {
+        timeline[i].el.classList.add('sotv-k-wait');
+      }
+      var startAt = Date.now();
+      var totalEnd = activeMs + 180;
+      var timerId = window.setInterval(function () {
+        if (!state.round || !state.round.question || state.round.question.id !== expectId || state.feedback || (isOption && !container.classList.contains('focused'))) {
+          if (isOption) stopOptionKaraoke(true); else stopQuestionKaraoke(true);
+          return;
         }
-        window.clearInterval(timerId);
-        if (isOption) optKaraokeTimer = 0; else karaokeTimer = 0;
-        return;
-      }
-      var activeIdx = -1;
-      for (var j = 0; j < timeline.length; j++) {
-        if (elapsed >= timeline[j].start) activeIdx = j;
-        else break;
-      }
-      for (var m = 0; m < timeline.length; m++) {
-        var el = timeline[m].el;
-        if (m < activeIdx) {
-          el.classList.remove('sotv-k-wait');
-          el.classList.remove('sotv-k-now');
-          el.classList.add('sotv-k-done');
-        } else if (m === activeIdx) {
-          el.classList.remove('sotv-k-wait');
-          el.classList.remove('sotv-k-done');
-          el.classList.add('sotv-k-now');
-        } else {
-          el.classList.remove('sotv-k-now');
-          el.classList.remove('sotv-k-done');
-          el.classList.add('sotv-k-wait');
+        var elapsed = Date.now() - startAt;
+        if (elapsed >= totalEnd) {
+          for (var k = 0; k < timeline.length; k++) {
+            var elFin = timeline[k].el;
+            elFin.classList.remove('sotv-k-wait');
+            elFin.classList.remove('sotv-k-now');
+            elFin.classList.add('sotv-k-done');
+          }
+          window.clearInterval(timerId);
+          if (isOption) optKaraokeTimer = 0; else karaokeTimer = 0;
+          return;
         }
-      }
-    }, 60);
-    if (isOption) optKaraokeTimer = timerId;
-    else karaokeTimer = timerId;
+        var activeIdx = -1;
+        for (var j = 0; j < timeline.length; j++) {
+          if (elapsed >= timeline[j].start) activeIdx = j;
+          else break;
+        }
+        for (var m = 0; m < timeline.length; m++) {
+          var el = timeline[m].el;
+          if (m < activeIdx) {
+            el.classList.remove('sotv-k-wait');
+            el.classList.remove('sotv-k-now');
+            el.classList.add('sotv-k-done');
+          } else if (m === activeIdx) {
+            el.classList.remove('sotv-k-wait');
+            el.classList.remove('sotv-k-done');
+            el.classList.add('sotv-k-now');
+          } else {
+            el.classList.remove('sotv-k-now');
+            el.classList.remove('sotv-k-done');
+            el.classList.add('sotv-k-wait');
+          }
+        }
+      }, 50);
+      if (isOption) optKaraokeTimer = timerId;
+      else karaokeTimer = timerId;
+    }
+
+    if (delay > 0) {
+      var dId = window.setTimeout(beginRun, delay);
+      if (isOption) optKaraokeDelayTimer = dId;
+      else karaokeDelayTimer = dId;
+    } else {
+      beginRun();
+    }
   }
-  // 读题与读选项时，按语速时间轴让每个带拼音汉字挨个亮黄变色、已读变绿
-  function startQuestionKaraoke(item) {
+  // 读题与读选项时，按音频真实时长与起播延迟精准对齐，让每个带拼音汉字与声音同步亮黄变色
+  function startQuestionKaraoke(item, audioDurMs, startDelayMs) {
     stopQuestionKaraoke(true);
     if (!item || state.feedback) return;
-    runElementKaraoke($('qText'), item.id, false);
+    runElementKaraoke($('qText'), item.id, false, audioDurMs || 0, startDelayMs);
   }
-  function startOptionKaraoke(optEl, item) {
+  function startOptionKaraoke(optEl, item, audioDurMs, startDelayMs) {
     stopOptionKaraoke(true);
     if (!optEl || !item || state.feedback) return;
-    runElementKaraoke(optEl, item.id, true);
+    runElementKaraoke(optEl, item.id, true, audioDurMs || 0, startDelayMs);
   }
   // 答题结果显示在题目下方（参考多邻国），孩子看完后自己按“继续”进入下一题（Issue #3）
   function showFeedback(result, item, written) {
@@ -1115,16 +1214,20 @@
     var rawOpt = q.a[optIdx];
     var url = rawOpt != null ? q.optionAudioMap[String(rawOpt)] : '';
     if (!url || !/^https?:\/\//.test(url)) return;
-    // 先立即掐断旧选项语音，停稳 350ms 后再播报当前聚焦选项并同步逐字变色，快速连按不打架
+    // 先立即掐断旧选项语音，停稳 300ms 后等音频就绪再同步播报与逐字变色
     nativeCall('stopReading');
     optAudioTimer = window.setTimeout(function () {
       if (state.feedback) return;
       var curQ = state.round && state.round.question;
       if (!curQ || curQ.id !== q.id) return;
       if (!el.classList.contains('focused')) return;
-      playUrlQueue([url]);
-      startOptionKaraoke(el, curQ);
-    }, 350);
+      playSyncedAudioWithKaraoke([url], function (durMs, delayMs) {
+        if (state.feedback || !el.classList.contains('focused')) return;
+        var curQ2 = state.round && state.round.question;
+        if (!curQ2 || curQ2.id !== q.id) return;
+        startOptionKaraoke(el, curQ2, durMs, delayMs);
+      });
+    }, 300);
   }
   function setFocus(index, byUser) {
     var list = focusables();
@@ -1473,12 +1576,16 @@
     if (ttsUrl) urls.push(ttsUrl);
     if (q.audio && /^https?:\/\//.test(q.audio) && q.audio !== ttsUrl) urls.push(q.audio);
     if (urls.length) {
-      playUrlQueue(urls);
-      startQuestionKaraoke(q);
+      var expectQid = q.id;
+      playSyncedAudioWithKaraoke(urls, function (durMs, delayMs) {
+        if (state.round && state.round.question && state.round.question.id === expectQid && !state.feedback) {
+          startQuestionKaraoke(q, durMs, delayMs);
+        }
+      });
       return;
     }
     nativeCall('readInLanguage', [qTextClean, q.language || '']);
-    startQuestionKaraoke(q);
+    startQuestionKaraoke(q, 0, 220);
   }
   function replayAudio() {
     if (window.SOTV_LESSON && window.SOTV_LESSON.isActive()) { window.SOTV_LESSON.handleKey('menu'); return; }

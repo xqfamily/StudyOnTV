@@ -104,6 +104,143 @@
     return '1.0x 标准';
   }
 
+  var lessonAudioMeta = {};
+  var lessonAudioGen = 0;
+  var pqKaraokeTimer = 0, pqKaraokeDelay = 0, pqOptKaraokeTimer = 0, pqOptKaraokeDelay = 0;
+
+  function probeLessonAudio(url, cb) {
+    if (!url || !/^https?:\/\//.test(url)) { cb(0, false); return; }
+    var hit = lessonAudioMeta[url];
+    if (hit && hit.ready) { cb(hit.durMs || 0, !!hit.played); return; }
+    try {
+      var xhr = new XMLHttpRequest();
+      var done = false;
+      function fin(d) {
+        if (done) return;
+        done = true;
+        lessonAudioMeta[url] = { ready: true, durMs: d || 0, played: false };
+        cb(d || 0, false);
+      }
+      xhr.open('HEAD', url, true);
+      xhr.timeout = 4800;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var dur = 0;
+        try { dur = parseInt(xhr.getResponseHeader('X-Audio-Duration-Ms') || '0', 10) || 0; } catch (e) {}
+        fin(dur);
+      };
+      xhr.onerror = function () { fin(0); };
+      xhr.ontimeout = function () { fin(0); };
+      xhr.send(null);
+    } catch (e) { cb(0, false); }
+  }
+
+  function playLessonAudioSynced(url, fallbackText, onStartAnim) {
+    var myGen = ++lessonAudioGen;
+    if (!url || !/^https?:\/\//.test(url)) {
+      playLessonAudio('', fallbackText);
+      if (onStartAnim) onStartAnim(0, 220);
+      return;
+    }
+    probeLessonAudio(url, function (durMs, alreadyPlayed) {
+      if (myGen !== lessonAudioGen) return;
+      playLessonAudio(url, fallbackText);
+      if (lessonAudioMeta[url]) lessonAudioMeta[url].played = true;
+      else lessonAudioMeta[url] = { ready: true, durMs: durMs || 0, played: true };
+      var startDelay = window.SOTVNative ? (alreadyPlayed ? 160 : 460) : 120;
+      if (onStartAnim) onStartAnim(durMs || 0, startDelay);
+    });
+  }
+
+  function clearPqKaraoke(root) {
+    if (!root) return;
+    var nodes = root.querySelectorAll('.sotv-iruby, .sotv-ruby');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove('sotv-k-wait');
+      nodes[i].classList.remove('sotv-k-now');
+      nodes[i].classList.remove('sotv-k-done');
+    }
+  }
+  function stopPqOptKaraoke() {
+    window.clearTimeout(pqOptKaraokeDelay); pqOptKaraokeDelay = 0;
+    window.clearInterval(pqOptKaraokeTimer); pqOptKaraokeTimer = 0;
+    clearPqKaraoke($('qOptions'));
+  }
+  function stopPqKaraoke() {
+    window.clearTimeout(pqKaraokeDelay); pqKaraokeDelay = 0;
+    window.clearInterval(pqKaraokeTimer); pqKaraokeTimer = 0;
+    clearPqKaraoke($('qText'));
+    stopPqOptKaraoke();
+  }
+  function runPqKaraoke(container, expectIdx, audioDurMs, startDelayMs, isOption) {
+    if (!container || st.mode !== 'push-quiz') return;
+    if (isOption) stopPqOptKaraoke(); else stopPqKaraoke();
+    var nodes = container.querySelectorAll('.sotv-iruby, .sotv-ruby');
+    if (!nodes || nodes.length < 2) return;
+    var spd = (+st.readSpeed) || 1.0;
+    var raw = [], totalU = 0;
+    function walk(nd) {
+      if (!nd) return;
+      if (nd.nodeType === 1) {
+        if (nd.classList && (nd.classList.contains('sotv-iruby') || nd.classList.contains('sotv-ruby'))) {
+          raw.push({ el: nd, startU: totalU });
+          totalU += 1.0;
+          return;
+        }
+        if (nd.classList && nd.classList.contains('letter')) return;
+        for (var c = 0; c < nd.childNodes.length; c++) walk(nd.childNodes[c]);
+      } else if (nd.nodeType === 3) {
+        var t = String(nd.nodeValue || '');
+        for (var k = 0; k < t.length; k++) {
+          var ch = t.charAt(k);
+          if ('，、：,'.indexOf(ch) >= 0) totalU += 0.85;
+          else if ('。？！；?!'.indexOf(ch) >= 0) totalU += 1.35;
+          else if (/[\u4e00-\u9fa50-9]/.test(ch)) totalU += 1.0;
+        }
+      }
+    }
+    walk(container);
+    if (raw.length < 2 || totalU <= 0) return;
+    var hasDur = audioDurMs && audioDurMs >= 350 && audioDurMs <= 30000;
+    var activeMs = hasDur ? Math.max(400, Math.round((audioDurMs - 160) / spd)) : Math.round((totalU * 255) / spd);
+    var unitMs = activeMs / totalU;
+    var tl = [];
+    for (var i = 0; i < raw.length; i++) tl.push({ el: raw[i].el, start: Math.round(raw[i].startU * unitMs) });
+
+    function begin() {
+      if (st.mode !== 'push-quiz' || st.pqIndex !== expectIdx || (isOption && !container.classList.contains('focused'))) return;
+      for (var i2 = 0; i2 < tl.length; i2++) tl[i2].el.classList.add('sotv-k-wait');
+      var t0 = Date.now(), tEnd = activeMs + 180;
+      var tid = window.setInterval(function () {
+        if (st.mode !== 'push-quiz' || st.pqIndex !== expectIdx || (isOption && !container.classList.contains('focused'))) {
+          if (isOption) stopPqOptKaraoke(); else stopPqKaraoke();
+          return;
+        }
+        var elap = Date.now() - t0;
+        if (elap >= tEnd) {
+          for (var j = 0; j < tl.length; j++) { tl[j].el.classList.remove('sotv-k-wait'); tl[j].el.classList.remove('sotv-k-now'); tl[j].el.classList.add('sotv-k-done'); }
+          window.clearInterval(tid);
+          if (isOption) pqOptKaraokeTimer = 0; else pqKaraokeTimer = 0;
+          return;
+        }
+        var curA = -1;
+        for (var j2 = 0; j2 < tl.length; j2++) { if (elap >= tl[j2].start) curA = j2; else break; }
+        for (var m = 0; m < tl.length; m++) {
+          var e = tl[m].el;
+          if (m < curA) { e.classList.remove('sotv-k-wait'); e.classList.remove('sotv-k-now'); e.classList.add('sotv-k-done'); }
+          else if (m === curA) { e.classList.remove('sotv-k-wait'); e.classList.remove('sotv-k-done'); e.classList.add('sotv-k-now'); }
+          else { e.classList.remove('sotv-k-now'); e.classList.remove('sotv-k-done'); e.classList.add('sotv-k-wait'); }
+        }
+      }, 50);
+      if (isOption) pqOptKaraokeTimer = tid; else pqKaraokeTimer = tid;
+    }
+    var dl = Math.max(0, parseInt(startDelayMs, 10) || 0);
+    if (dl > 0) {
+      var did = window.setTimeout(begin, dl);
+      if (isOption) pqOptKaraokeDelay = did; else pqKaraokeDelay = did;
+    } else begin();
+  }
+
   function playLessonAudio(url, fallbackText) {
     nativeCall('stopReading');
     var spd = (+st.readSpeed) || 1.0;
@@ -266,14 +403,16 @@
     return parts.join('');
   }
 
-  function startStoryFingerRead(sec) {
+  function startStoryFingerRead(sec, realDurMs, startDelayMs) {
+    window.clearTimeout(st.fingerDelayTimer);
     window.clearInterval(st.fingerTimer);
     if (!sec) return;
     var nodes = document.querySelectorAll('#lessonContainer .story-char');
     if (!nodes || !nodes.length) return;
     var timings = sec.timings || [];
-    var totalDur = (+sec.durationMs) || Math.max(2000, nodes.length * 290);
-    var startAt = Date.now();
+    var hasRealDur = realDurMs && realDurMs >= 400 && realDurMs <= 30000;
+    var totalDur = hasRealDur ? Math.max(500, realDurMs - 160) : ((+sec.durationMs) || Math.max(2000, nodes.length * 290));
+    var useTimings = (!hasRealDur && timings.length === nodes.length);
 
     function applyHighlight(activeIdx) {
       for (var i = 0; i < nodes.length; i++) {
@@ -283,30 +422,38 @@
         if (nodes[i].className !== cls) nodes[i].className = cls;
       }
     }
-    applyHighlight(0);
 
-    st.fingerTimer = window.setInterval(function () {
-      if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'story') {
-        window.clearInterval(st.fingerTimer);
-        return;
-      }
-      var spd = (+st.readSpeed) || 1.0;
-      var elapsed = (Date.now() - startAt) * spd;
-      var hit = -1;
-      if (timings.length === nodes.length) {
-        for (var i = 0; i < timings.length; i++) {
-          if (elapsed >= timings[i][0] && elapsed <= timings[i][1]) { hit = i; break; }
-          if (elapsed > timings[i][1]) hit = i;
+    function beginFinger() {
+      if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'story') return;
+      var startAt = Date.now();
+      applyHighlight(0);
+      st.fingerTimer = window.setInterval(function () {
+        if (st.mode !== 'lesson' || !st.lesson || st.lesson.mode !== 'story') {
+          window.clearInterval(st.fingerTimer);
+          return;
         }
-      } else {
-        hit = Math.min(nodes.length - 1, Math.floor((elapsed / totalDur) * nodes.length));
-      }
-      if (hit >= 0) applyHighlight(hit);
-      if (elapsed >= totalDur + 300) {
-        for (var k = 0; k < nodes.length; k++) nodes[k].className = 'story-char is-done';
-        window.clearInterval(st.fingerTimer);
-      }
-    }, 60);
+        var spd = (+st.readSpeed) || 1.0;
+        var elapsed = (Date.now() - startAt) * spd;
+        var hit = -1;
+        if (useTimings) {
+          for (var i = 0; i < timings.length; i++) {
+            if (elapsed >= timings[i][0] && elapsed <= timings[i][1]) { hit = i; break; }
+            if (elapsed > timings[i][1]) hit = i;
+          }
+        } else {
+          hit = Math.min(nodes.length - 1, Math.floor((elapsed / totalDur) * nodes.length));
+        }
+        if (hit >= 0) applyHighlight(hit);
+        if (elapsed >= totalDur + 260) {
+          for (var k = 0; k < nodes.length; k++) nodes[k].className = 'story-char is-done';
+          window.clearInterval(st.fingerTimer);
+        }
+      }, 50);
+    }
+
+    var dl = Math.max(0, parseInt(startDelayMs, 10) || 0);
+    if (dl > 0) st.fingerDelayTimer = window.setTimeout(beginFinger, dl);
+    else beginFinger();
   }
 
   function markCloudConnected() {
@@ -956,8 +1103,16 @@
       }
       return;
     }
-    playLessonAudio(sec.audio || lsn.fullAudio, sec.plain);
-    if (lsn.mode === 'story') startStoryFingerRead(sec);
+    if (lsn.mode === 'story') {
+      var snapLine = st.activeLine;
+      playLessonAudioSynced(sec.audio || lsn.fullAudio, sec.plain, function (durMs, delayMs) {
+        if (st.mode === 'lesson' && st.lesson && st.lesson.mode === 'story' && st.activeLine === snapLine) {
+          startStoryFingerRead(sec, durMs, delayMs);
+        }
+      });
+    } else {
+      playLessonAudio(sec.audio || lsn.fullAudio, sec.plain);
+    }
   }
 
   function scheduleAutoAdvance() {
@@ -1168,8 +1323,23 @@
     } else {
       $('qMedia').innerHTML = '';
     }
+    stopPqKaraoke();
     if (item.audio && item.autoAudio !== false) {
-      playLessonAudio(item.audio, '');
+      var snapPqIdx = st.pqIndex;
+      playLessonAudioSynced(item.audio, '', function (durMs, delayMs) {
+        if (st.mode === 'push-quiz' && st.pqIndex === snapPqIdx) {
+          runPqKaraoke($('qText'), snapPqIdx, durMs, delayMs, false);
+        }
+      });
+    }
+    if (item.optionAudioMap) {
+      var omKeys = Object.keys(item.optionAudioMap);
+      window.setTimeout(function () {
+        for (var oi = 0; oi < omKeys.length; oi++) {
+          var ou = item.optionAudioMap[omKeys[oi]];
+          if (ou && /^https?:\/\//.test(ou) && !lessonAudioMeta[ou]) probeLessonAudio(ou, function () {});
+        }
+      }, 450);
     }
     $('qFeedback').className = 'feedback';
     $('qOptions').className = 'options';
@@ -1261,6 +1431,7 @@
     try { list[next].focus(); } catch (e) {}
     // 白名单语义理解随堂小测：切焦点停稳 350ms 自动朗读选项，连按滑过立刻掐断
     window.clearTimeout(st.pqOptAudioTimer);
+    stopPqOptKaraoke();
     var pq = st.pushQuiz;
     var curItem = pq && pq.items && pq.items[st.pqIndex];
     var optAttr = list[next].getAttribute('data-pq-opt');
@@ -1270,11 +1441,15 @@
       if (optUrl && /^https?:\/\//.test(optUrl)) {
         nativeCall('stopReading');
         var snapIdx = st.pqIndex;
+        var focusBtn = list[next];
         st.pqOptAudioTimer = window.setTimeout(function () {
           if (st.mode !== 'push-quiz' || st.pqIndex !== snapIdx) return;
-          if (!list[next].classList.contains('focused')) return;
-          playLessonAudio(optUrl, '');
-        }, 350);
+          if (!focusBtn.classList.contains('focused')) return;
+          playLessonAudioSynced(optUrl, '', function (durMs, delayMs) {
+            if (st.mode !== 'push-quiz' || st.pqIndex !== snapIdx || !focusBtn.classList.contains('focused')) return;
+            runPqKaraoke(focusBtn, snapIdx, durMs, delayMs, true);
+          });
+        }, 300);
       }
     }
     return true;
@@ -1289,7 +1464,14 @@
       if (action === 'menu') {
         var pq = st.pushQuiz;
         var curItem = pq && pq.items && pq.items[st.pqIndex];
-        if (curItem && curItem.audio) playLessonAudio(curItem.audio, '');
+        if (curItem && curItem.audio) {
+          var snapM = st.pqIndex;
+          playLessonAudioSynced(curItem.audio, '', function (durMs, delayMs) {
+            if (st.mode === 'push-quiz' && st.pqIndex === snapM) {
+              runPqKaraoke($('qText'), snapM, durMs, delayMs, false);
+            }
+          });
+        }
         return true;
       }
       if (action === 'ok') {
