@@ -32,6 +32,8 @@
     pqFirstCorrect: 0,
     pqTriedCurrent: false,
     pqOptAudioTimer: 0,
+    pqStrokeGame: null,
+    pqStrokeNextTimer: 0,
     pointIndex: 0,
     pointPinyinMode: 0, // 0=全显拼音, 1=仅当前字显拼音, 2=全隐考认字
     pointAudioTimer: 0,
@@ -84,6 +86,7 @@
     window.clearInterval(st.dictTimer);
     window.clearInterval(st.pairTimer);
     window.clearTimeout(st.pqOptAudioTimer);
+    window.clearTimeout(st.pqStrokeNextTimer);
     window.clearTimeout(st.pointAudioTimer);
     window.clearTimeout(st.pointFinishTimer);
     window.clearTimeout(st.pointWordFlashTimer);
@@ -283,6 +286,7 @@
   }
 
   function exitToNormal() {
+    stopPqStrokeGame();
     clearTimers();
     nativeCall('stopReading');
     var sec = st.startedAt ? Math.round((Date.now() - st.startedAt) / 1000) : 0;
@@ -1272,7 +1276,24 @@
   }
 
   /* ---------- 即时随堂小测（不扣额度，支持自由练/奖励上限） ---------- */
+  function stopPqStrokeGame() {
+    window.clearTimeout(st.pqStrokeNextTimer);
+    if (st.pqStrokeGame) {
+      try { st.pqStrokeGame.dispose(); } catch (e) {}
+      st.pqStrokeGame = null;
+    }
+    var sq = $('screen-quiz');
+    if (sq && sq.classList) sq.classList.remove('stroke-quiz');
+  }
+
+  function isPqStroke(item) {
+    return !!(window.SOTV_STROKES && item && item.type === 'pinyin_seq' &&
+      item.seqMode === 'stroke_build' && item.seq && item.seq.length &&
+      item.strokeCards && item.strokeCards.length === (item.a || []).length);
+  }
+
   function openPushQuiz() {
+    stopPqStrokeGame();
     clearTimers();
     st.mode = 'push-quiz';
     showScreen('quiz');
@@ -1290,6 +1311,7 @@
   }
 
   function renderPushQuizQuestion() {
+    stopPqStrokeGame();
     var pq = st.pushQuiz;
     var items = pq.items || [];
     if (st.pqIndex >= items.length) {
@@ -1342,6 +1364,35 @@
       }, 450);
     }
     $('qFeedback').className = 'feedback';
+    if (isPqStroke(item)) {
+      var sqEl = $('screen-quiz');
+      if (sqEl && sqEl.classList) sqEl.classList.add('stroke-quiz');
+      var snapStrokeIdx = st.pqIndex;
+      st.pqStrokeGame = window.SOTV_STROKES.mount(item, $('qMedia'), $('qOptions'), function () {
+        if (st.mode !== 'push-quiz' || st.pqIndex !== snapStrokeIdx) return;
+        st.pqFirstCorrect++;
+        if (item.rightAudio && /^https?:\/\//.test(item.rightAudio)) {
+          playLessonAudio(item.rightAudio, '');
+        }
+        window.clearTimeout(st.pqStrokeNextTimer);
+        st.pqStrokeNextTimer = window.setTimeout(function () {
+          if (st.mode !== 'push-quiz' || st.pqIndex !== snapStrokeIdx) return;
+          st.pqIndex++;
+          renderPushQuizQuestion();
+        }, 900);
+      }, { inLesson: true });
+      var sBtns = document.querySelectorAll('#qOptions .stroke-card');
+      for (var sb = 0; sb < sBtns.length; sb++) {
+        sBtns[sb].onclick = function () {
+          if (!st.pqStrokeGame || st.pqStrokeGame.locked()) return;
+          window.clearTimeout(st.pqOptAudioTimer);
+          var sIdx = +this.getAttribute('data-opt');
+          st.pqStrokeGame.choose(sIdx);
+        };
+      }
+      if (sBtns[0]) sBtns[0].classList.add('focused');
+      return;
+    }
     $('qOptions').className = 'options';
     var opts = item.a || [];
     var html = [];
@@ -1415,6 +1466,7 @@
 
   /* ---------- 遥控器与手机教鞭统一按键处理 ---------- */
   function movePushQuizFocus(dir) {
+    if (st.pqStrokeGame && st.pqStrokeGame.locked()) return true;
     var list = document.querySelectorAll('#qOptions .focusable');
     if (!list || !list.length) return true;
     var cur = 0;
@@ -1424,17 +1476,18 @@
     var next = cur;
     if (dir === 'right') next = Math.min(list.length - 1, cur + 1);
     else if (dir === 'left') next = Math.max(0, cur - 1);
-    else if (dir === 'down') next = Math.min(list.length - 1, cur + 2);
-    else if (dir === 'up') next = Math.max(0, cur - 2);
+    else if (dir === 'down') next = st.pqStrokeGame ? cur : Math.min(list.length - 1, cur + 2);
+    else if (dir === 'up') next = st.pqStrokeGame ? cur : Math.max(0, cur - 2);
     for (var j = 0; j < list.length; j++) list[j].classList.remove('focused');
     list[next].classList.add('focused');
     try { list[next].focus(); } catch (e) {}
-    // 白名单语义理解随堂小测：切焦点停稳 350ms 自动朗读选项，连按滑过立刻掐断
+    // 白名单语义理解随堂小测 / 笔画拼字卡片：切焦点停稳 300ms 自动朗读选项，连按滑过立刻掐断
     window.clearTimeout(st.pqOptAudioTimer);
     stopPqOptKaraoke();
     var pq = st.pushQuiz;
     var curItem = pq && pq.items && pq.items[st.pqIndex];
     var optAttr = list[next].getAttribute('data-pq-opt');
+    if (optAttr === null) optAttr = list[next].getAttribute('data-opt');
     if (curItem && curItem.optionAudioMap && optAttr !== null && curItem.a) {
       var optKey = String(curItem.a[+optAttr] || '');
       var optUrl = curItem.optionAudioMap[optKey] || '';
@@ -1444,10 +1497,11 @@
         var focusBtn = list[next];
         st.pqOptAudioTimer = window.setTimeout(function () {
           if (st.mode !== 'push-quiz' || st.pqIndex !== snapIdx) return;
+          if (st.pqStrokeGame && st.pqStrokeGame.locked()) return;
           if (!focusBtn.classList.contains('focused')) return;
           playLessonAudioSynced(optUrl, '', function (durMs, delayMs) {
             if (st.mode !== 'push-quiz' || st.pqIndex !== snapIdx || !focusBtn.classList.contains('focused')) return;
-            runPqKaraoke(focusBtn, snapIdx, durMs, delayMs, true);
+            if (!st.pqStrokeGame) runPqKaraoke(focusBtn, snapIdx, durMs, delayMs, true);
           });
         }, 300);
       }
@@ -1475,6 +1529,7 @@
         return true;
       }
       if (action === 'ok') {
+        if (st.pqStrokeGame && st.pqStrokeGame.locked()) return true;
         var focused = document.querySelector('#qOptions .focused') || document.querySelector('#qOptions .focusable');
         if (focused && focused.click) { focused.click(); return true; }
       }

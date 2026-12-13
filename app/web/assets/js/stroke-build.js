@@ -14,7 +14,8 @@
     parent.appendChild(el);
     return el;
   }
-  function mount(item, media, options, onComplete) {
+  function mount(item, media, options, onComplete, opts) {
+    var inLesson = !!(opts && opts.inLesson);
     var seq = item.seq, step = 0, errors = 0, readyAt = 0;
     var phase = 'build', timer = 0;
     media.innerHTML = '';
@@ -40,12 +41,10 @@
       var button = node(options, 'button', 'option focusable stroke-card');
       button.setAttribute('data-opt', i);
       button.setAttribute('aria-label', name);
+      button.setAttribute('title', name);
       var icon = svg(button, 'svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
       svg(icon, 'path', { d: card.path, fill: 'none', stroke: 'currentColor',
-        'stroke-width': '6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-      var label = node(button, 'span', 'stroke-label');
-      node(label, 'small', '', card.pinyin);
-      node(label, 'b', '', name);
+        'stroke-width': '7.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
       buttons.push(button);
     });
     function paint(count, highlight) {
@@ -75,7 +74,7 @@
       message.textContent = '笔顺看完啦！';
     }
     function replay(i) {
-      if (phase !== 'replay' || document.hidden || (window.SOTV_LESSON && window.SOTV_LESSON.isActive())) return;
+      if (phase !== 'replay' || document.hidden || (!inLesson && window.SOTV_LESSON && window.SOTV_LESSON.isActive())) return;
       if (i === seq.length) {
         finish();
         onComplete();
