@@ -1,0 +1,57 @@
+/* 固定笔画卡的位置，避免同一个字的下一笔跳到遥控器焦点下方。 */
+.stroke-quiz #qText {
+  text-align: center; max-width: none; font-size: 4.5vh !important;
+  margin: 1.4vh 0 1.6vh !important; line-height: 1.25 !important;
+}
+.stroke-quiz .quiz-foot { bottom: 0 !important; }
+.stroke-quiz #qMedia { justify-content: center; margin-bottom: 2.8vh !important; }
+.stroke-quiz #qPool:empty { display: none; }
+.stroke-board { display: flex; align-items: center; margin: 0; }
+.stroke-grid {
+  display: block; width: 42vh; height: 42vh; background: #fffaf0;
+  border: .45vh solid #d4917e; border-radius: 2.1vh;
+  box-shadow: 0 1.2vh 3vh rgba(0,0,0,.18);
+}
+.stroke-grid g path { transition: fill .22s ease-out; }
+.stroke-grid .pending { fill: #d6d8d9; }
+.stroke-grid .ink { fill: #183c47; }
+.stroke-grid .current { fill: #ed6828; }
+.stroke-info { width: 48vh; margin-left: 6vh; line-height: 1.35; color: #e5edf2; }
+.stroke-badge { font-size: 2.8vh; font-weight: bold; color: #66dac0; }
+.stroke-prompt { margin: 1vh 0 2vh; font-size: 4.4vh; font-weight: bold; }
+.stroke-progress { display: flex; width: 88%; }
+.stroke-progress i { flex: 1; height: 1vh; margin-right: .8vh; border-radius: 1vh; background: #596673; }
+.stroke-progress .filled { background: #37b99b; }
+.stroke-message { margin-top: 2.4vh; font-size: 3vh; color: #c6d4dc; }
+html[data-mode="light"] .stroke-info, html[data-mode="light"] .stroke-message { color: #223a45; }
+html[data-mode="light"] .stroke-badge { color: #007360; }
+#qOptions.stroke-options { justify-content: center; flex-wrap: nowrap; gap: 0 !important; }
+#qOptions.stroke-options .stroke-card {
+  display: flex; align-items: center; justify-content: center;
+  width: 18%; margin: 0 .8% !important; min-height: 12vh !important; padding: 1vh !important;
+  border: .4vh solid transparent; border-radius: 1.8vh !important;
+  color: #eaf3f5; background: #26343f; box-shadow: none;
+}
+#qOptions .stroke-card svg { width: 7.4vh; height: 7.4vh; flex-shrink: 0; margin-right: 1.2vh; }
+.stroke-label { display: block; text-align: center; line-height: 1.22; }
+.stroke-label b { display: block; font-size: 3.3vh; }
+.stroke-label small { display: block; font-size: 2.3vh; margin-bottom: .5vh; font-weight: 500; }
+#qOptions .stroke-card.focused { color: #251c0a; background: #ffda80; border-color: #fff1ce; transform: scale(1.05); box-shadow: 0 0 0 .45vh #ffda80; }
+#qOptions .stroke-card.wrong { color: #fff; background: #783b33; border-color: #ffad94; }
+#qOptions .stroke-card.stroke-hit { color: #fff; background: #126650; }
+#qOptions.replaying .stroke-card { pointer-events: none; transform: none; box-shadow: none; }
+#qOptions.replaying .stroke-card:not(.stroke-hit) { opacity: .48; color: #eaf3f5; background: #26343f; border-color: transparent; }
+#qOptions.replaying .stroke-card.stroke-hit { background: #ac4317; border-color: #ffac79; }
+@media (max-aspect-ratio: 4/3) {
+  .stroke-board { flex-direction: column; }
+  .stroke-grid { width: 32vmin; height: 32vmin; }
+  .stroke-info { width: 100%; text-align: center; margin: 1vh 0; }
+  .stroke-prompt { font-size: 3vh; margin: .5vh 0; }
+  .stroke-progress { margin: 0 auto; }
+  .stroke-message { margin-top: 1vh; font-size: 2.3vh; }
+  #qOptions.stroke-options { flex-wrap: wrap; }
+  #qOptions.stroke-options .stroke-card { width: 30%; flex-direction: column; margin-bottom: 1vh !important; }
+  #qOptions .stroke-card svg { margin: 0; width: 5vh; height: 5vh; }
+  .stroke-label b { font-size: 2.4vh; }
+  .stroke-label small { font-size: 1.8vh; }
+}

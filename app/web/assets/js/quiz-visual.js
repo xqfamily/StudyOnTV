@@ -661,7 +661,7 @@
       // 底部大括号标总数 total
       svg += '<path d="M28 90 Q28 100 42 100 L282 100 L300 109 L318 100 L558 100 Q572 100 572 90" fill="none" stroke="#fbbf24" stroke-width="2.4"/>';
       svg += '<rect x="196" y="102" width="208" height="25" rx="12" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
-      svg += '<text x="300" y="120" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (total + ' - ' + sub + ' = ' + left) : ('一共 ' + total + ' 个')) + '</text>';
+      svg += '<text x="300" y="120" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (total + ' - ' + sub + ' = ' + left) : ('一共 ' + total + ' ' + esc(v.unit || '个'))) + '</text>';
     } else if (mode === 'chain_sub') {
       var t3 = parseInt(v.total, 10) || 10, s1 = parseInt(v.s1, 10) || 3, s2 = parseInt(v.s2, 10) || 2, rem3 = Math.max(0, t3 - s1 - s2);
       svg += '<rect x="20" y="14" width="206" height="70" rx="12" fill="rgba(52,211,153,0.09)" stroke="#34d399" stroke-width="2"/>';
@@ -671,7 +671,7 @@
       svg += '<rect x="416" y="14" width="164" height="70" rx="12" fill="rgba(248,113,113,0.10)" stroke="#f87171" stroke-dasharray="6,4" stroke-width="2"/>';
       svg += drawIconCluster(icon, s2, 424, 18, 148, 62, '#f87171', { splitIndex: 0, crossFrom: 0 });
       svg += '<rect x="165" y="96" width="270" height="27" rx="13" fill="' + (isExplain ? '#065f46' : '#1e293b') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-width="2"/>';
-      svg += '<text x="300" y="115" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (t3 + ' - ' + s1 + ' - ' + s2 + ' = ' + rem3) : ('一共 ' + t3 + ' 个 · 划掉 ' + s1 + ' 又划掉 ' + s2)) + '</text>';
+      svg += '<text x="300" y="115" text-anchor="middle" fill="' + (isExplain ? '#ecfdf5' : '#fde047') + '" font-size="16" font-weight="900">' + (isExplain ? (t3 + ' - ' + s1 + ' - ' + s2 + ' = ' + rem3) : ('一共 ' + t3 + ' ' + esc(v.unit || '个') + ' · 划掉 ' + s1 + ' 又划掉 ' + s2)) + '</text>';
     } else {
       // chain_add 连加三组
       var c1 = parseInt(v.a, 10) || 3, c2 = parseInt(v.b, 10) || 4, c3 = parseInt(v.c, 10) || 2;

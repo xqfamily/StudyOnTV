@@ -5,6 +5,20 @@
   var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null };
   var toastTimer, nextTimer, autoAudioTimer, optAudioTimer, karaokeTimer, optKaraokeTimer, karaokeDelayTimer, optKaraokeDelayTimer, srDwellTimer, srAutoQuizTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   var audioSyncGen = 0;
+  var strokeGame = null;
+  function stopStrokeGame() {
+    if (strokeGame) {
+      strokeGame.dispose();
+      strokeGame = null;
+      $('qMedia').innerHTML = '';
+      $('screen-quiz').classList.remove('stroke-quiz');
+    }
+  }
+  function isStroke(item) {
+    return !!(window.SOTV_STROKES && item && item.type === 'pinyin_seq' &&
+      item.seqMode === 'stroke_build' && item.seq && item.seq.length &&
+      item.strokeCards && item.strokeCards.length === item.a.length);
+  }
   var audioMetaCache = {};
   function probeAudioReady(url, callback) {
     if (!url || !/^https?:\/\//.test(url)) { callback(0, false); return; }
@@ -96,6 +110,7 @@
     toastTimer = window.setTimeout(function () { box.className = 'toast'; }, 3000);
   }
   function show(screen) {
+    if (screen !== 'quiz') stopStrokeGame();
     all('.screen').forEach(function (el) { el.className = 'screen'; });
     $('screen-' + screen).className = 'screen active';
     state.screen = screen;
@@ -149,6 +164,7 @@
   window.addEventListener('resize', function () { state.fontScale = 0; applyFont(); window.setTimeout(fitQuiz, 0); });
   function start(level) {
     if (state.busy) return;
+    stopStrokeGame();
     state.busy = true;
     request('/api/quiz/start', level ? { level: level } : {}, function (error, result) {
       state.busy = false;
@@ -210,6 +226,7 @@
   }
   // 题库被家长删空 / 答题范围没有题目：给出明确提示并允许重试，绝不能停在旧题上
   function quizEmpty(message) {
+    stopStrokeGame();
     state.round = null; state.busy = false;
     show('quiz');
     $('qText').textContent = message || '题库为空，请由家长添加题目';
@@ -217,6 +234,7 @@
     focusDefault();
   }
   function renderQuestion() {
+    stopStrokeGame();
     var round = state.round, item = round.question;
     if (window._pendingInput) { state.draft = { nonce: round.nonce, text: window._pendingInput.text || '', drawing: window._pendingInput.drawing || '' }; window._pendingInput = null; }
     else if (!state.draft || state.draft.nonce !== round.nonce) state.draft = { nonce: round.nonce, text: '', drawing: '' };
@@ -254,7 +272,7 @@
       var srInitQueue = [];
       if (firstTok && firstTok.audio && /^https?:\/\//.test(firstTok.audio)) srInitQueue.push(firstTok.audio);
       if (srInitQueue.length) autoQueue = srInitQueue;
-    } else if (item.type === 'pinyin_seq') {
+    } else if (item.type === 'pinyin_seq' && !isStroke(item)) {
       var step0 = seqStepAudioUrls(item, 0, 2);
       if (stemUrl) {
         autoQueue.push(stemUrl);
@@ -292,8 +310,19 @@
     window.setTimeout(function () {
       if (state.round && state.round.question && state.round.question.id === item.id) prewarmOptionAudios(item);
     }, 450);
-    renderMedia(item);
     var options = $('qOptions'); options.innerHTML = '';
+    if (isStroke(item)) {
+      $('screen-quiz').classList.add('stroke-quiz');
+      strokeGame = window.SOTV_STROKES.mount(item, $('qMedia'), options, function () {
+        if (state.round !== round || state.screen !== 'quiz' || state.feedback || state.busy) return;
+        state.seq.done = true;
+        submit(true);
+      });
+      focusDefault();
+      window.setTimeout(fitQuiz, 0);
+      return;
+    }
+    renderMedia(item);
     var longest = 0;
     (item.a || []).forEach(function (value) {
       var plainOpt = window.SOTV_KID ? window.SOTV_KID.stripTokenText(value) : String(value);
@@ -755,6 +784,15 @@
     if (state.busy || !state.round) return;
     // 防误触连点保护：新题弹出 650ms 内忽略盲按 OK 提交，防止孩子连按遥控器连续答错
     if (state.questionReadyAt && Date.now() < state.questionReadyAt) return;
+    if (strokeGame) {
+      if (!strokeGame.locked()) {
+        audioSyncGen++;
+        window.clearTimeout(autoAudioTimer);
+        nativeCall('stopReading');
+        strokeGame.choose(index);
+      }
+      return;
+    }
     if (isStoryRead(state.round.question)) {
       chooseStoryReadQuiz(index);
       return;
@@ -775,10 +813,18 @@
     if (state.busy || !state.round) return;
     var round = state.round, item = round.question, written = $('writtenAnswer');
     var seqPassed = item.type === 'pinyin_seq' && !!(fromSeq && state.seq && state.seq.done);
+    if (isStroke(item) && !seqPassed) return;
     if (item.type !== 'pinyin_seq' && (written ? (!written.value.trim() && !state.draft.drawing) : !state.selected.length)) { toast('请先填写或选择答案'); return; }
     state.busy = true;
     request('/api/quiz/answer', { roundId: round.id, nonce: round.nonce, selections: state.selected.length ? state.selected : [0], seqPassed: seqPassed, text: written ? written.value : '', drawing: state.draft ? state.draft.drawing : '' }, function (error, result) {
-      if (error) { state.busy = false; toast(error); return; }
+      if (error) {
+        state.busy = false;
+        if (strokeGame && state.round === round && seqPassed) {
+          $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="stroke-retry">重新提交</button>';
+          focusDefault();
+        }
+        toast(error); return;
+      }
       if (result.pending) { state.busy = false; pending(result.reviewId); return; }
       if (result.blocked) { state.busy = false; lock(result.blocked); return; }
       // 家长刚删掉这道题时后端返回可恢复结果：重新取题，不要停在旧题上
@@ -975,6 +1021,7 @@
   // 答题结果显示在题目下方（参考多邻国），孩子看完后自己按“继续”进入下一题（Issue #3）
   function showFeedback(result, item, written) {
     stopQuestionKaraoke(true);
+    if (strokeGame) strokeGame.finish();
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, PRAISE) : phrase(c.encouragePhrases, ENCOURAGE);
     if (right && state.round && state.round.mode !== 'practice' && result.next && result.next.streak >= 3) title = '连续答对 ' + result.next.streak + ' 题！' + title;
@@ -1207,7 +1254,7 @@
   function scheduleOptionAudio(el) {
     window.clearTimeout(optAudioTimer);
     stopOptionKaraoke(true);
-    if (!el || !el.hasAttribute('data-opt') || state.feedback) return;
+    if (!el || !el.hasAttribute('data-opt') || state.feedback || (strokeGame && strokeGame.locked())) return;
     var q = state.round && state.round.question;
     if (!q || !q.optionAudioMap || !q.a) return;
     var optIdx = +el.getAttribute('data-opt');
@@ -1273,6 +1320,7 @@
     if (!el) return;
     if (el.hasAttribute('data-opt')) return choose(+el.getAttribute('data-opt'));
     var action = el.getAttribute('data-action');
+    if (action === 'stroke-retry' && strokeGame && state.seq.done) return submit(true);
     if (action === 'submit') submit();
     if (action === 'next') proceed();
     if (action === 'review-continue' && !state.busy) {
@@ -1322,6 +1370,7 @@
     if (action === 'cloud-pair' && window.SOTV_LESSON) { window.SOTV_LESSON.startCloudPair(); }
   }
   function route() {
+    stopStrokeGame();
     window.clearTimeout(nextTimer); state.busy = false; hideFeedback();
     var hash = location.hash || '#/quiz';
     state.settingsGate = hash.indexOf('reason=settings') >= 0;
@@ -1544,6 +1593,7 @@
   }
   function readQuestionStem(q) {
     if (!q) return;
+    if (strokeGame && strokeGame.locked()) return;
     var qTextClean = window.SOTV_KID ? window.SOTV_KID.stripTokenText(q.q) : (q.q || '');
     var ttsUrl = buildStemTtsUrl(q, qTextClean);
     if (isStoryRead(q)) {
@@ -1557,7 +1607,7 @@
       }
       if (q.completeAudio && /^https?:\/\//.test(q.completeAudio)) { playUrlQueue([q.completeAudio]); return; }
     }
-    if (q.type === 'pinyin_seq') {
+    if (q.type === 'pinyin_seq' && !isStroke(q)) {
       if (state.seq && !state.seq.done && q.seq && q.seq[state.seq.step]) {
         var stepInfo = seqStepAudioUrls(q, state.seq.step, 2);
         var seqQueue = [];
