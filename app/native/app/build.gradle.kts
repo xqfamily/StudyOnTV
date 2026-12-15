@@ -19,8 +19,8 @@ android {
         minSdk = 21          // Android 5.0
         targetSdk = 34
         testInstrumentationRunner = "com.studyontv.tv.RegressionInstrumentation"
-        versionCode = 38
-        versionName = "0.3.33"
+        versionCode = 39
+        versionName = "0.3.34"
     }
 
     flavorDimensions += "device"
@@ -51,6 +51,8 @@ android {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
+            val cfg = signingConfigs.getByName("release")
+            if (cfg.storeFile != null) signingConfig = cfg
         }
         release {
             isMinifyEnabled = false
