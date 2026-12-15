@@ -161,13 +161,13 @@ object LessonStore {
         val interactive = pm?.isInteractive ?: true
         if (!interactive) return "rejected:standby"
 
-        // 免打扰时段检查（默认 21:00–07:00）
+        // 免打扰时段检查（默认 00:00–00:00 关闭，不拦家长手动推屏；仅在显式配置有效时段时生效）
         val cal = Calendar.getInstance()
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val cfg = try { DeviceRuntime.store.config() } catch (_: Throwable) { JSONObject() }
-        val qStart = TimePointsMath.minutes(cfg.optString("quietStart", "21:00")) ?: (21 * 60)
-        val qEnd = TimePointsMath.minutes(cfg.optString("quietEnd", "07:00")) ?: (7 * 60)
-        if (TimePointsMath.inRange(qStart, qEnd, nowMin)) return "rejected:quiet"
+        val qStart = TimePointsMath.minutes(cfg.optString("quietStart", "00:00"))
+        val qEnd = TimePointsMath.minutes(cfg.optString("quietEnd", "00:00"))
+        if (qStart != null && qEnd != null && TimePointsMath.inRange(qStart, qEnd, nowMin)) return "rejected:quiet"
 
         if (isQuizBusy) return "queued"
         return null
