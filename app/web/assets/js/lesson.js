@@ -286,6 +286,7 @@
   }
 
   function exitToNormal() {
+    if (window.SOTV_TV_GAME) { try { window.SOTV_TV_GAME.dispose(); } catch (e) {} }
     stopPqStrokeGame();
     clearTimers();
     nativeCall('stopReading');
@@ -862,6 +863,13 @@
     var box = $('lessonContainer');
     var lsn = st.lesson;
     if (!box || !lsn) return;
+    if (lsn.mode === 'tv_game' && window.SOTV_TV_GAME) {
+      window.SOTV_TV_GAME.mount(lsn, box, {
+        playAudio: playLessonAudio,
+        onExit: exitToNormal
+      });
+      return;
+    }
     if (lsn.mode === 'point_read') {
       renderPointRead(box, lsn);
       return;
@@ -1179,6 +1187,9 @@
       st.pointVisited = {};
       st.pointCelebrated = false;
       renderLesson();
+      if (st.lesson.mode === 'tv_game') {
+        return;
+      }
       if (st.lesson.mode === 'point_read') {
         playPointCharAudio(true);
       } else if (st.runMode === 'auto') scheduleAutoAdvance();
@@ -1554,6 +1565,9 @@
     var secs = st.lesson.sections || [];
     var steps = st.lesson.steps || [];
 
+    if (st.lesson.mode === 'tv_game' && window.SOTV_TV_GAME) {
+      return window.SOTV_TV_GAME.handleKey(action);
+    }
     if (action === 'back') { exitToNormal(); return true; }
     if (st.lesson.mode === 'point_read') {
       var prList = getPointCjkList(st.lesson);

@@ -1,0 +1,459 @@
+/* ==========================================================================
+ * 学一会 · 电视端遥控器互动游戏厅样式（严格 flex 兼容 Android 6.0 WebView）
+ * ========================================================================== */
+.tvg-root {
+  width: 100%;
+  min-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.6vh 2.4vw 1.2vh;
+  border-radius: 2.4vh;
+  background: radial-gradient(ellipse at 20% 10%, #1d2f52 0%, #0f192d 55%, #09111f 100%);
+  border: 2px solid rgba(148, 197, 255, 0.22);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  color: #f1f5f9;
+  box-sizing: border-box;
+}
+.tvg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 1.2vh;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.tvg-head-left {
+  display: flex;
+  align-items: center;
+}
+.tvg-badge {
+  display: inline-block;
+  padding: 0.5vh 1.2vw;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+  font-size: 2.1vh;
+  font-weight: 800;
+  margin-right: 1vw;
+}
+.tvg-title {
+  font-size: 3.1vh;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+.tvg-head-right {
+  display: flex;
+  align-items: center;
+}
+.tvg-stars {
+  display: flex;
+  align-items: center;
+  margin-right: 1.2vw;
+}
+.tvg-star-dot {
+  width: 2.8vh;
+  height: 2.8vh;
+  margin-left: 0.45vw;
+  opacity: 0.28;
+}
+.tvg-star-dot.lit {
+  opacity: 1;
+}
+.tvg-counter {
+  font-size: 2.4vh;
+  font-weight: 800;
+  color: #fde047;
+  padding: 0.4vh 1vw;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1.5px solid rgba(250, 204, 21, 0.4);
+}
+.tvg-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5vh 0;
+}
+.tvg-prompt {
+  font-size: 3.6vh;
+  font-weight: 900;
+  color: #f8fafc;
+  text-align: center;
+  margin-bottom: 1.8vh;
+}
+.tvg-audio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.1vh 2vw;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.22);
+  border: 2px solid rgba(96, 165, 250, 0.55);
+  color: #dbeafe;
+  font-size: 2.5vh;
+  font-weight: 800;
+  margin-bottom: 3vh;
+}
+.tvg-audio-bar svg {
+  width: 3.2vh;
+  height: 3.2vh;
+  margin-right: 0.8vw;
+}
+.tvg-reveal {
+  min-height: 5.2vh;
+  margin-bottom: 2.4vh;
+  padding: 0.9vh 2vw;
+  border-radius: 1.6vh;
+  background: rgba(16, 185, 129, 0.18);
+  border: 2px solid rgba(52, 211, 153, 0.55);
+  color: #d1fae5;
+  font-size: 2.8vh;
+  font-weight: 800;
+  text-align: center;
+  display: none;
+}
+.tvg-reveal.show {
+  display: block;
+}
+.tvg-reveal.wrong {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+/* 星音小队 4 颗发光星球卡片 */
+.tvg-planets {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+.tvg-planet {
+  width: 22%;
+  margin: 0 1.2%;
+  min-height: 24vh;
+  border-radius: 2.8vh;
+  border: 0.45vh solid rgba(148, 197, 255, 0.35);
+  background: linear-gradient(160deg, rgba(38, 59, 102, 0.92), rgba(20, 34, 64, 0.95));
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6vh 1vw;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.tvg-planet-main {
+  font-size: 8.6vh;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.tvg-planets.mode-tone .tvg-planet-main {
+  font-size: 5.8vh;
+}
+.tvg-planets.mode-english .tvg-planet-main {
+  font-size: 4.8vh;
+}
+.tvg-planet-sub {
+  font-size: 2.4vh;
+  font-weight: 700;
+  color: #93c5fd;
+  margin-top: 1vh;
+}
+.tvg-planet.focused {
+  background: linear-gradient(160deg, #fde68a, #f59e0b);
+  border-color: #fffbeb;
+  color: #1e1b0a;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 0.5vh rgba(253, 224, 71, 0.55), 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+.tvg-planet.focused .tvg-planet-sub {
+  color: #451a03;
+}
+.tvg-planet.right {
+  background: linear-gradient(160deg, #34d399, #059669);
+  border-color: #d1fae5;
+  color: #fff;
+}
+.tvg-planet.right .tvg-planet-sub {
+  color: #ecfdf5;
+}
+.tvg-planet.wrong {
+  background: linear-gradient(160deg, #dc2626, #991b1b);
+  border-color: #fecaca;
+  color: #fff;
+}
+
+/* 消消乐 4x3 卡片网格 */
+.tvg-match-bar {
+  min-height: 4.4vh;
+  margin-bottom: 1.6vh;
+  font-size: 2.8vh;
+  font-weight: 800;
+  color: #fde68a;
+  text-align: center;
+}
+.tvg-match-grid {
+  width: 96%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tvg-mcard {
+  width: 22.5%;
+  height: 14.8vh;
+  margin: 0.9vh 1%;
+  border-radius: 2vh;
+  border: 0.4vh solid rgba(148, 197, 255, 0.32);
+  background: linear-gradient(160deg, #213457, #16233d);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.tvg-mcard.kind-hz,
+.tvg-mcard.kind-expr {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: linear-gradient(160deg, #2d3852, #1f293d);
+}
+.tvg-mcard.kind-py,
+.tvg-mcard.kind-ans {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(160deg, #1b3a54, #142b40);
+}
+.tvg-mcard-txt {
+  font-size: 4.6vh;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.tvg-mcard.kind-hz .tvg-mcard-txt {
+  font-size: 6.4vh;
+}
+.tvg-mcard-tag {
+  font-size: 1.8vh;
+  font-weight: 700;
+  opacity: 0.72;
+  margin-top: 0.6vh;
+}
+.tvg-mcard.selected {
+  background: linear-gradient(160deg, #2563eb, #1d4ed8);
+  border-color: #93c5fd;
+  color: #fff;
+  box-shadow: 0 0 0 0.4vh rgba(96, 165, 250, 0.65);
+}
+.tvg-mcard.focused {
+  background: linear-gradient(160deg, #fde68a, #f59e0b);
+  border-color: #fffbeb;
+  color: #1f1606;
+  transform: scale(1.05);
+  box-shadow: 0 0 0 0.45vh rgba(253, 224, 71, 0.65);
+}
+.tvg-mcard.selected.focused {
+  background: linear-gradient(160deg, #38bdf8, #0284c7);
+  border-color: #fde047;
+  color: #fff;
+}
+.tvg-mcard.wrong {
+  background: #b91c1c !important;
+  border-color: #fecaca !important;
+  color: #fff !important;
+}
+.tvg-mcard.matched {
+  opacity: 0.14;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.4);
+  transform: none;
+  box-shadow: none;
+}
+
+/* Stroop 颜色抗干扰大挑战 */
+.tvg-stroop-box {
+  width: 34vh;
+  height: 28vh;
+  border-radius: 3vh;
+  background: #0b1220;
+  border: 0.45vh solid rgba(255, 255, 255, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 1vh 0 3.2vh;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+}
+.tvg-stroop-word {
+  font-size: 16vh;
+  font-weight: 900;
+  line-height: 1;
+}
+.tvg-colors {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.tvg-cbtn {
+  width: 21%;
+  margin: 0 1.2%;
+  height: 12vh;
+  border-radius: 2vh;
+  border: 0.45vh solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3.6vh;
+  font-weight: 900;
+  color: #fff;
+  cursor: pointer;
+}
+.tvg-cbtn-dot {
+  width: 3.4vh;
+  height: 3.4vh;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  margin-right: 0.8vw;
+}
+.tvg-cbtn.focused {
+  transform: scale(1.07);
+  border-color: #fffbeb;
+  box-shadow: 0 0 0 0.55vh #fde047;
+}
+.tvg-cbtn.wrong {
+  opacity: 0.45;
+}
+
+/* 星空笔画拼字容器适配 */
+.tvg-stroke-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tvg-stroke-wrap .stroke-board {
+  margin: 0.6vh 0 2vh;
+}
+.tvg-stroke-wrap .stroke-grid {
+  width: 36vh;
+  height: 36vh;
+}
+.tvg-stroke-wrap #tvgStrokeOpts.options {
+  width: 100% !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 0 !important;
+}
+.tvg-stroke-wrap #tvgStrokeOpts .stroke-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 16% !important;
+  width: 16% !important;
+  min-width: 13vh !important;
+  max-width: 18% !important;
+  margin: 0 1% !important;
+  min-height: 13.5vh !important;
+  padding: 1vh !important;
+  border: 0.45vh solid transparent !important;
+  border-radius: 2vh !important;
+  color: #eaf3f5 !important;
+  background: #26343f !important;
+}
+.tvg-stroke-wrap #tvgStrokeOpts .stroke-card svg {
+  width: 10.2vh !important;
+  height: 10.2vh !important;
+  margin: 0 !important;
+}
+.tvg-stroke-wrap #tvgStrokeOpts .stroke-card.focused {
+  color: #251c0a !important;
+  background: #ffda80 !important;
+  border-color: #fff1ce !important;
+  transform: scale(1.05);
+  box-shadow: 0 0 0 0.45vh #ffda80 !important;
+}
+.tvg-stroke-wrap #tvgStrokeOpts .stroke-card.wrong {
+  color: #fff !important;
+  background: #783b33 !important;
+  border-color: #ffad94 !important;
+}
+.tvg-stroke-wrap #tvgStrokeOpts .stroke-card.stroke-hit {
+  color: #fff !important;
+  background: #126650 !important;
+}
+
+/* 通关结算页 */
+.tvg-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2vh 2vw;
+}
+.tvg-summary-icon svg {
+  width: 13vh;
+  height: 13vh;
+}
+.tvg-summary-title {
+  font-size: 5.2vh;
+  font-weight: 900;
+  color: #fde047;
+  margin: 1.5vh 0 1vh;
+}
+.tvg-summary-sub {
+  font-size: 3vh;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 3.6vh;
+}
+.tvg-summary-btns {
+  display: flex;
+  justify-content: center;
+}
+.tvg-action-btn {
+  min-width: 18vw;
+  height: 9vh;
+  margin: 0 1.4vw;
+  border-radius: 2vh;
+  border: 0.4vh solid rgba(148, 197, 255, 0.4);
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 3vh;
+  font-weight: 900;
+  cursor: pointer;
+}
+.tvg-action-btn.focused {
+  background: linear-gradient(160deg, #fde68a, #f59e0b);
+  border-color: #fffbeb;
+  color: #1e1b0a;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 0.45vh rgba(253, 224, 71, 0.6);
+}
+
+.tvg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 1.2vh;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 2.1vh;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.tvg-foot-kbd {
+  display: inline-block;
+  padding: 0.25vh 0.7vw;
+  margin: 0 0.4vw 0 1.2vw;
+  border-radius: 0.7vh;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  font-weight: 800;
+}
