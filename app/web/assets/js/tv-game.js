@@ -54,6 +54,18 @@
     cur.playAudio(url, fallbackText || '');
   }
 
+  function reportKp(kpList, correct) {
+    try {
+      if (!cur || !kpList || !kpList.length) return;
+      var url = (cur.game && cur.game.reportUrl) || (cur.lesson && cur.lesson.reportUrl) || '';
+      if (!url) return;
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+      xhr.send(JSON.stringify({ events: [{ kp: kpList, correct: !!correct }] }));
+    } catch (e) {}
+  }
+
   function renderHeader(doneCount, totalCount, counterText) {
     var stars = [];
     var cap = Math.min(totalCount, 12);
@@ -191,7 +203,10 @@
     var rev = document.getElementById('tvgReveal');
     if (idx === rd.answerIdx) {
       cur.locked = true;
-      if (!cur.triedWrong) cur.firstRight++;
+      if (!cur.triedWrong) {
+        cur.firstRight++;
+        if (rd.kp && rd.kp.length) reportKp(rd.kp, true);
+      }
       playSfx('right');
       if (btns[idx]) btns[idx].classList.add('right');
       if (rev) {
@@ -208,6 +223,9 @@
         renderStarChoice();
       }, waitMs);
     } else {
+      if (!cur.triedWrong && rd.kp && rd.kp.length) {
+        reportKp(rd.kp, false);
+      }
       cur.triedWrong = true;
       playSfx('wrong');
       if (btns[idx]) btns[idx].classList.add('wrong');
@@ -256,6 +274,7 @@
     var snapRound = cur.roundIdx;
     cur.strokeGame = window.SOTV_STROKES.mount(item, mediaEl, optEl, function () {
       if (!cur || cur.roundIdx !== snapRound) return;
+      if (item.kp && item.kp.length) reportKp(item.kp, true);
       if (item.rightAudio) playAudio(item.rightAudio, '');
       cur.timer = window.setTimeout(function () {
         if (!cur || cur.roundIdx !== snapRound) return;
@@ -299,6 +318,7 @@
     cur.matchedPairs = 0;
     cur.totalPairs = Math.floor(cards.length / 2);
     cur.matchedMap = {};
+    cur.wrongPairMap = {};
     cur.selectedIdx = -1;
     cur.focusIdx = 0;
     cur.locked = false;
@@ -435,6 +455,10 @@
       btns[idx].classList.add('matched');
       cur.matchedPairs++;
       updateMatchHeader();
+      if (!cur.wrongPairMap[card.pairId]) {
+        var kpOk = (card.kp && card.kp.length) ? card.kp : (firstCard.kp || []);
+        if (kpOk.length) reportKp(kpOk, true);
+      }
       if (card.sound || firstCard.sound) {
         var rightSnd = card.sound || firstCard.sound;
         cur.audioTimer = window.setTimeout(function () { playAudio(rightSnd, ''); }, 220);
@@ -461,6 +485,10 @@
       btns[firstIdx].classList.add('wrong');
       btns[idx].classList.add('wrong');
       var hzCard = card.kind === 'hz' ? card : (firstCard.kind === 'hz' ? firstCard : null);
+      if (hzCard && !cur.wrongPairMap[hzCard.pairId]) {
+        cur.wrongPairMap[hzCard.pairId] = true;
+        if (hzCard.kp && hzCard.kp.length) reportKp(hzCard.kp, false);
+      }
       var unlockMs = 700;
       if (hzCard && (hzCard.teachAudio || hzCard.sound)) {
         unlockMs = 1400;
@@ -539,7 +567,10 @@
     var rev = document.getElementById('tvgReveal');
     if (idx === rd.answerIdx) {
       cur.locked = true;
-      if (!cur.triedWrong) cur.firstRight++;
+      if (!cur.triedWrong) {
+        cur.firstRight++;
+        if (rd.kp && rd.kp.length) reportKp(rd.kp, true);
+      }
       playSfx('right');
       if (rev) {
         rev.className = 'tvg-reveal show';
@@ -551,6 +582,9 @@
         renderStroop();
       }, 850);
     } else {
+      if (!cur.triedWrong && rd.kp && rd.kp.length) {
+        reportKp(rd.kp, false);
+      }
       cur.triedWrong = true;
       playSfx('wrong');
       if (btns[idx]) btns[idx].classList.add('wrong');

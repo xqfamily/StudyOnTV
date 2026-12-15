@@ -851,6 +851,14 @@
         else if (state.selected.indexOf(i) >= 0) el.className += ' wrong';
       });
       state.feedback = result;
+      if (item && item.kpReportUrl && item.kp && item.kp.length) {
+        try {
+          var kpXhr = new XMLHttpRequest();
+          kpXhr.open('POST', item.kpReportUrl, true);
+          kpXhr.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+          kpXhr.send(JSON.stringify({ events: [{ kp: item.kp, correct: !!result.correct }] }));
+        } catch (e) {}
+      }
       showFeedback(result, item, written);
       var auto = +state.config.autoNextSeconds || 0;
       if (auto > 0) nextTimer = window.setTimeout(proceed, Math.max(auto, result.status.feedbackSeconds || 0) * 1000 + 200);
