@@ -346,6 +346,16 @@
     if (btns[idx]) {
       btns[idx].classList.add('focused');
       cur.focusIdx = idx;
+      window.clearTimeout(cur.audioTimer);
+      if (cur.game.audioMode === 'hz_hint' && !cur.matchedMap[idx]) {
+        var c = (cur.game.cards || [])[idx];
+        if (c && c.kind === 'hz' && c.sound) {
+          cur.audioTimer = window.setTimeout(function () {
+            if (!cur || cur.phase !== 'play' || cur.focusIdx !== idx || cur.locked) return;
+            playAudio(c.sound, c.text);
+          }, 350);
+        }
+      }
     }
   }
 
@@ -356,8 +366,12 @@
     if (!card) return;
     var btns = cur.container.querySelectorAll('[data-tvg-m]');
     var bar = document.getElementById('tvgMatchBar');
+    var audioMode = cur.game.audioMode || 'wrong_teach';
 
-    if (card.sound) playAudio(card.sound, '');
+    if (audioMode === 'hz_hint' && card.kind === 'hz' && card.sound) {
+      window.clearTimeout(cur.audioTimer);
+      playAudio(card.sound, card.text);
+    }
 
     if (cur.selectedIdx === idx) {
       btns[idx].classList.remove('selected');
@@ -367,7 +381,13 @@
     if (cur.selectedIdx < 0) {
       cur.selectedIdx = idx;
       btns[idx].classList.add('selected');
-      if (bar) bar.textContent = '已选中「' + card.text + '」，请找它的配对卡片！';
+      if (bar) {
+        bar.textContent = card.kind === 'hz'
+          ? ('已选中汉字「' + card.text + '」，请拼一拼找出它的拼音！')
+          : (card.kind === 'py'
+            ? ('已选中拼音「' + card.text + '」，请找出对应的汉字！')
+            : ('已选中「' + card.text + '」，请找它的配对卡片！'));
+      }
       return;
     }
 
@@ -384,6 +404,10 @@
       btns[idx].classList.add('matched');
       cur.matchedPairs++;
       updateMatchHeader();
+      if (card.sound || firstCard.sound) {
+        var rightSnd = card.sound || firstCard.sound;
+        cur.audioTimer = window.setTimeout(function () { playAudio(rightSnd, ''); }, 220);
+      }
       if (bar) bar.textContent = '配对成功：' + firstCard.text + '  ↔  ' + card.text + (card.hint ? ('（' + card.hint + '）') : '');
       if (cur.matchedPairs >= cur.totalPairs) {
         cur.locked = true;
@@ -391,7 +415,7 @@
           if (!cur) return;
           var sec = Math.max(1, Math.round((Date.now() - cur.startedAt) / 1000));
           renderSummary('全部消光光！太厉害了！', '成功配对 ' + cur.totalPairs + ' 组卡片 · 用时 ' + sec + ' 秒');
-        }, 700);
+        }, 850);
       } else {
         var nxt = findNextUnmatched(idx);
         if (nxt >= 0) setMatchFocus(nxt);
@@ -401,14 +425,27 @@
       playSfx('wrong');
       btns[firstIdx].classList.add('wrong');
       btns[idx].classList.add('wrong');
-      if (bar) bar.textContent = '这两张不是一对哦，再仔细看看！';
+      var hzCard = card.kind === 'hz' ? card : (firstCard.kind === 'hz' ? firstCard : null);
+      var unlockMs = 700;
+      if (hzCard && (hzCard.teachAudio || hzCard.sound)) {
+        unlockMs = 1400;
+        var tUrl = hzCard.teachAudio || hzCard.sound;
+        var tTxt = '这个字念' + hzCard.text + '，这个字念' + hzCard.text;
+        window.clearTimeout(cur.audioTimer);
+        cur.audioTimer = window.setTimeout(function () { playAudio(tUrl, tTxt); }, 260);
+        if (bar) bar.textContent = '仔细听两遍：记住「' + hzCard.text + '」怎么念，再拼一拼找它的拼音！';
+      } else if (firstCard.kind === 'py' && card.kind === 'py') {
+        if (bar) bar.textContent = '这两张都是拼音哦，要选一张「汉字」配一张「拼音」！';
+      } else {
+        if (bar) bar.textContent = '这两张不是一对哦，再仔细算一算！';
+      }
       cur.timer = window.setTimeout(function () {
         if (!cur) return;
         btns[firstIdx].classList.remove('selected');
         btns[firstIdx].classList.remove('wrong');
         btns[idx].classList.remove('wrong');
         cur.locked = false;
-      }, 650);
+      }, unlockMs);
     }
   }
 
