@@ -167,7 +167,7 @@
         renderHeader(cur.roundIdx, rounds.length, '第 ' + (cur.roundIdx + 1) + ' / ' + rounds.length + ' 关') +
         '<div class="tvg-stage">' +
           '<div class="tvg-prompt">' + esc(rd.prompt) + '</div>' +
-          '<div class="tvg-audio-bar" id="tvgAudioBar">' + SPEAKER_SVG + '<span>按 ↑ 键或 菜单键 可重听声音</span></div>' +
+          '<div class="tvg-audio-bar" id="tvgAudioBar">' + SPEAKER_SVG + '<span>按 上方向键 或 菜单键 可重听声音</span></div>' +
           '<div class="tvg-reveal" id="tvgReveal"></div>' +
           '<div class="tvg-planets ' + modeCls + '">' + optHtml.join('') + '</div>' +
         '</div>' +
@@ -442,7 +442,7 @@
       if (bar) {
         var firstHtml = firstCard.kind === 'py' ? renderPyHtml(firstCard.text) : esc(firstCard.text);
         var secondHtml = card.kind === 'py' ? renderPyHtml(card.text) : esc(card.text);
-        bar.innerHTML = '配对成功：' + firstHtml + '  ↔  ' + secondHtml + (card.hint ? ('（' + esc(card.hint) + '）') : '');
+        bar.innerHTML = '配对成功：' + firstHtml + '  =  ' + secondHtml + (card.hint ? ('（' + esc(card.hint) + '）') : '');
       }
       if (cur.matchedPairs >= cur.totalPairs) {
         cur.locked = true;
