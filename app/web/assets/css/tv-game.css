@@ -230,9 +230,34 @@
   background: linear-gradient(160deg, #1b3a54, #142b40);
 }
 .tvg-mcard-txt {
-  font-size: 4.6vh;
+  font-size: 4.8vh;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.25;
+}
+.tvg-mcard-txt .sotv-py,
+.tvg-planet-main .sotv-py {
+  font-size: 1em;
+  line-height: 1.25;
+}
+.tvg-mcard.focused .sotv-py-ini,
+.tvg-planet.focused .sotv-py-ini {
+  color: #0369a1 !important;
+}
+.tvg-mcard.focused .sotv-py-med,
+.tvg-planet.focused .sotv-py-med {
+  color: #047857 !important;
+}
+.tvg-mcard.focused .sotv-py-fin,
+.tvg-mcard.focused .sotv-py-whole,
+.tvg-planet.focused .sotv-py-fin,
+.tvg-planet.focused .sotv-py-whole {
+  color: #c2410c !important;
+}
+.tvg-mcard.selected .sotv-py-ini,
+.tvg-mcard.selected .sotv-py-med,
+.tvg-mcard.selected .sotv-py-fin,
+.tvg-mcard.selected .sotv-py-whole {
+  color: #ffffff !important;
 }
 .tvg-mcard.kind-hz .tvg-mcard-txt {
   font-size: 6.4vh;
@@ -267,11 +292,13 @@
   color: #fff !important;
 }
 .tvg-mcard.matched {
-  opacity: 0.14;
-  background: rgba(16, 185, 129, 0.2);
-  border-color: rgba(52, 211, 153, 0.4);
-  transform: none;
-  box-shadow: none;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 /* Stroop 颜色抗干扰大挑战 */

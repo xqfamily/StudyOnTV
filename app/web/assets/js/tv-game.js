@@ -17,6 +17,13 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  function renderPyHtml(py) {
+    if (window.SOTV_KID && typeof window.SOTV_KID.renderRichHtml === 'function') {
+      return window.SOTV_KID.renderRichHtml('[[py:' + String(py || '') + ']]');
+    }
+    return esc(py);
+  }
+
   function shuffleCopy(arr) {
     var out = (arr || []).slice();
     for (var i = out.length - 1; i > 0; i--) {
@@ -147,9 +154,10 @@
     var optHtml = [];
     for (var i = 0; i < rd.options.length; i++) {
       var o = rd.options[i];
+      var mainHtml = (cur.game.subMode === 'tone') ? renderPyHtml(o.main) : esc(o.main);
       optHtml.push(
         '<button class="tvg-planet' + (i === 0 ? ' focused' : '') + '" data-tvg-opt="' + i + '">' +
-          '<div class="tvg-planet-main">' + esc(o.main) + '</div>' +
+          '<div class="tvg-planet-main">' + mainHtml + '</div>' +
           (o.sub ? '<div class="tvg-planet-sub">' + esc(o.sub) + '</div>' : '') +
         '</button>'
       );
@@ -299,9 +307,10 @@
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
       var tag = c.kind === 'hz' ? '汉字' : (c.kind === 'py' ? '拼音' : (c.kind === 'expr' ? '算式' : '得数'));
+      var txtHtml = (c.kind === 'py') ? renderPyHtml(c.text) : esc(c.text);
       cardHtml.push(
         '<button class="tvg-mcard kind-' + esc(c.kind) + (i === 0 ? ' focused' : '') + '" data-tvg-m="' + i + '">' +
-          '<div class="tvg-mcard-txt">' + esc(c.text) + '</div>' +
+          '<div class="tvg-mcard-txt">' + txtHtml + '</div>' +
           '<div class="tvg-mcard-tag">' + tag + '</div>' +
         '</button>'
       );
@@ -338,6 +347,28 @@
       if (!cur.matchedMap[idx]) return idx;
     }
     return -1;
+  }
+
+  function moveMatchFocus(dir) {
+    var total = (cur.game.cards || []).length;
+    if (!total) return;
+    var cols = cur.cols || 4;
+    var step = dir === 'right' ? 1 : (dir === 'left' ? -1 : (dir === 'down' ? cols : -cols));
+    var idx = cur.focusIdx;
+    // 先沿所按方向寻找下一个未消除卡片，避免落到已消失的空位
+    for (var tries = 0; tries < total; tries++) {
+      idx = (idx + step + total * 4) % total;
+      if (!cur.matchedMap[idx]) {
+        setMatchFocus(idx);
+        return;
+      }
+      if ((dir === 'down' || dir === 'up') && tries === Math.ceil(total / cols) - 1) {
+        // 这一列全部消光，顺移到相邻可见卡
+        var fallback = findNextUnmatched(cur.focusIdx);
+        if (fallback >= 0) setMatchFocus(fallback);
+        return;
+      }
+    }
   }
 
   function setMatchFocus(idx) {
@@ -408,7 +439,11 @@
         var rightSnd = card.sound || firstCard.sound;
         cur.audioTimer = window.setTimeout(function () { playAudio(rightSnd, ''); }, 220);
       }
-      if (bar) bar.textContent = '配对成功：' + firstCard.text + '  ↔  ' + card.text + (card.hint ? ('（' + card.hint + '）') : '');
+      if (bar) {
+        var firstHtml = firstCard.kind === 'py' ? renderPyHtml(firstCard.text) : esc(firstCard.text);
+        var secondHtml = card.kind === 'py' ? renderPyHtml(card.text) : esc(card.text);
+        bar.innerHTML = '配对成功：' + firstHtml + '  ↔  ' + secondHtml + (card.hint ? ('（' + esc(card.hint) + '）') : '');
+      }
       if (cur.matchedPairs >= cur.totalPairs) {
         cur.locked = true;
         cur.timer = window.setTimeout(function () {
@@ -598,15 +633,8 @@
 
     if (eng === 'match_grid') {
       if (cur.locked) return true;
-      var total = (cur.game.cards || []).length;
-      var cols = cur.cols || 4;
-      var next = cur.focusIdx;
-      if (action === 'right') next = (cur.focusIdx + 1) % total;
-      else if (action === 'left') next = (cur.focusIdx - 1 + total) % total;
-      else if (action === 'down') next = (cur.focusIdx + cols) % total;
-      else if (action === 'up') next = (cur.focusIdx - cols + total) % total;
       if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
-        setMatchFocus(next);
+        moveMatchFocus(action);
         return true;
       }
       if (action === 'ok') { pickMatchCard(cur.focusIdx); return true; }
