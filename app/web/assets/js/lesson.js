@@ -870,6 +870,13 @@
       });
       return;
     }
+    if (lsn.mode === 'study_sheet' && window.SOTV_STUDY_SHEET) {
+      window.SOTV_STUDY_SHEET.mount(lsn, box, {
+        playAudio: playLessonAudio,
+        onExit: exitToNormal
+      });
+      return;
+    }
     if (lsn.mode === 'point_read') {
       renderPointRead(box, lsn);
       return;
@@ -1187,7 +1194,7 @@
       st.pointVisited = {};
       st.pointCelebrated = false;
       renderLesson();
-      if (st.lesson.mode === 'tv_game') {
+      if (st.lesson.mode === 'tv_game' || st.lesson.mode === 'study_sheet') {
         return;
       }
       if (st.lesson.mode === 'point_read') {
@@ -1568,6 +1575,9 @@
     if (st.lesson.mode === 'tv_game' && window.SOTV_TV_GAME) {
       return window.SOTV_TV_GAME.handleKey(action);
     }
+    if (st.lesson.mode === 'study_sheet' && window.SOTV_STUDY_SHEET) {
+      return window.SOTV_STUDY_SHEET.handleKey(action);
+    }
     if (action === 'back') { exitToNormal(); return true; }
     if (st.lesson.mode === 'point_read') {
       var prList = getPointCjkList(st.lesson);
@@ -1727,7 +1737,7 @@
     }
     if (action === 'lesson_ctrl') {
       var act = payload.action;
-      var isHoriz = !!(st.lesson && (st.lesson.mode === 'story' || st.lesson.mode === 'english' || st.lesson.mode === 'point_read'));
+      var isHoriz = !!(st.lesson && (st.lesson.mode === 'story' || st.lesson.mode === 'english' || st.lesson.mode === 'point_read' || st.lesson.mode === 'study_sheet'));
       if (act === 'prev_section') handleKey(isHoriz ? 'left' : 'up');
       else if (act === 'next_section') handleKey(isHoriz ? 'right' : 'down');
       else if (act === 'play') handleKey('ok');

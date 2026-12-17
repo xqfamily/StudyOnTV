@@ -1,0 +1,399 @@
+/* ==========================================================================
+ * 学一会 · 拍照纸质复习单分关闯关大屏点读样式（兼容 Android 6.0 WebView）
+ * ========================================================================== */
+.ss-root {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  height: 100%;
+  min-height: 78vh;
+  padding: 1.4vh 2.2vw 1.2vh;
+  background: linear-gradient(160deg, #0b1424 0%, #101e36 55%, #0c1729 100%);
+  border-radius: 18px;
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  color: #f8fafc;
+  box-sizing: border-box;
+}
+
+.ss-top {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 1vh;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+.ss-top-left {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ss-badge {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+  font-size: 1.85vh;
+  font-weight: 900;
+  padding: 0.35vh 0.9vw;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ss-title {
+  font-size: 2.35vh;
+  font-weight: 900;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-top-right {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  gap: 8px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.ss-pill {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 1.8vh;
+  font-weight: 800;
+  padding: 0.38vh 0.9vw;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ss-pill.gold {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+/* 关卡导航条 */
+.ss-tabs {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: nowrap;
+  flex-wrap: nowrap;
+  gap: 0.7vw;
+  padding: 1vh 0 0.8vh;
+  overflow: hidden;
+}
+.ss-tab {
+  padding: 0.55vh 1vw;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+  font-size: 1.85vh;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24vw;
+}
+.ss-tab.active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #6ee7b7;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+.ss-tab.done {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+/* 上方超大聚焦朗读灯箱 */
+.ss-focus {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  gap: 1.6vw;
+  padding: 1.4vh 1.8vw;
+  margin-bottom: 1.2vh;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  min-height: 13vh;
+}
+.ss-focus-main {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  gap: 0.6vw;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.ss-focus-py-only {
+  font-size: 6.2vh;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+.ss-focus-toks {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
+  gap: 0.45vw;
+}
+.ss-ftok {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  line-height: 1.08;
+}
+.ss-ftok-py {
+  font-size: 2.7vh;
+  font-weight: 900;
+  margin-bottom: 0.3vh;
+  min-height: 3.1vh;
+}
+.ss-ftok-py.hidden-py {
+  visibility: hidden;
+}
+.ss-ftok-ch {
+  font-size: 5.4vh;
+  font-weight: 900;
+  color: #ffffff;
+}
+.ss-focus.is-sentence .ss-ftok-py {
+  font-size: 2.2vh;
+  min-height: 2.6vh;
+}
+.ss-focus.is-sentence .ss-ftok-ch {
+  font-size: 4.1vh;
+}
+.ss-focus-side {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
+  gap: 0.6vh;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.ss-star-tag {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-size: 1.9vh;
+  font-weight: 900;
+  padding: 0.4vh 1vw;
+  border-radius: 999px;
+}
+.ss-stage-sub {
+  font-size: 1.85vh;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+/* 主卡片舞台 */
+.ss-grid {
+  -webkit-flex: 1;
+  flex: 1;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-align-content: flex-start;
+  align-content: flex-start;
+  margin: -0.6vh -0.5vw;
+}
+.ss-cell-wrap {
+  padding: 0.6vh 0.5vw;
+  box-sizing: border-box;
+}
+.ss-cols-5 .ss-cell-wrap { width: 20%; }
+.ss-cols-4 .ss-cell-wrap { width: 25%; }
+.ss-cols-3 .ss-cell-wrap { width: 33.3333%; }
+.ss-cols-2 .ss-cell-wrap { width: 50%; }
+.ss-cols-1 .ss-cell-wrap { width: 100%; }
+
+.ss-card {
+  position: relative;
+  width: 100%;
+  min-height: 13.5vh;
+  padding: 1.1vh 0.9vw;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.84);
+  border: 2px solid rgba(148, 163, 184, 0.24);
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.ss-cols-1 .ss-card {
+  min-height: 10.2vh;
+  -webkit-justify-content: flex-start;
+  justify-content: flex-start;
+  padding: 1vh 1.6vw;
+  text-align: left;
+}
+.ss-card.marked {
+  border-color: rgba(250, 204, 21, 0.6);
+  background: rgba(51, 41, 20, 0.52);
+}
+.ss-card.visited {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.ss-card.focused {
+  background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+  border: 3px solid #fef9c3;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.35), 0 10px 24px rgba(0, 0, 0, 0.38);
+  -webkit-transform: scale(1.03);
+  transform: scale(1.03);
+  z-index: 3;
+}
+.ss-card-star {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  font-size: 1.8vh;
+  color: #facc15;
+}
+.ss-card.focused .ss-card-star {
+  color: #7c2d12;
+}
+.ss-card-done {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  width: 2.2vh;
+  height: 2.2vh;
+  border-radius: 50%;
+  background: #10b981;
+  color: #fff;
+  font-size: 1.4vh;
+  font-weight: 900;
+  display: none;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+.ss-card.visited .ss-card-done {
+  display: -webkit-flex;
+  display: flex;
+}
+.ss-card.focused .ss-card-done {
+  background: #0f172a;
+  color: #fde047;
+}
+
+.ss-card-pyonly {
+  font-size: 3.7vh;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.ss-card.focused .ss-card-pyonly,
+.ss-card.focused .sotv-py-ini,
+.ss-card.focused .sotv-py-med,
+.ss-card.focused .sotv-py-fin,
+.ss-card.focused .sotv-py-whole {
+  color: #0f172a !important;
+}
+
+.ss-ctoks {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
+  -webkit-justify-content: center;
+  justify-content: center;
+  gap: 0.25vw;
+}
+.ss-cols-1 .ss-ctoks {
+  -webkit-justify-content: flex-start;
+  justify-content: flex-start;
+}
+.ss-ctok {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  line-height: 1.06;
+}
+.ss-ctok-py {
+  font-size: 2.05vh;
+  font-weight: 900;
+  margin-bottom: 0.2vh;
+  min-height: 2.3vh;
+}
+.ss-ctok-py.hidden-py {
+  visibility: hidden;
+}
+.ss-ctok-ch {
+  font-size: 3.8vh;
+  font-weight: 900;
+  color: #f8fafc;
+}
+.ss-cols-5 .ss-ctok-ch {
+  font-size: 4.4vh;
+}
+.ss-cols-1 .ss-ctok-py {
+  font-size: 1.9vh;
+  min-height: 2.15vh;
+}
+.ss-cols-1 .ss-ctok-ch {
+  font-size: 3.2vh;
+}
+.ss-card.focused .ss-ctok-ch {
+  color: #0f172a;
+}
+
+.ss-foot {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  gap: 1.4vw;
+  padding-top: 1vh;
+  font-size: 1.85vh;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.ss-kbd {
+  display: inline-block;
+  padding: 0.25vh 0.7vw;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-weight: 900;
+  margin-right: 0.3vw;
+}
