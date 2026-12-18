@@ -28,7 +28,7 @@ html[data-mode="light"] .stroke-badge { color: #007360; }
 #qOptions.stroke-options { justify-content: center; flex-wrap: nowrap; gap: 0 !important; }
 #qOptions.stroke-options .stroke-card {
   display: flex; align-items: center; justify-content: center;
-  width: 16%; min-width: 15vh; margin: 0 1% !important; min-height: 15vh !important; padding: 1.2vh !important;
+  flex: 1 1 0; max-width: 18%; min-width: 12vh; margin: 0 0.8% !important; min-height: 15vh !important; padding: 1.2vh !important;
   border: .45vh solid transparent; border-radius: 2vh !important;
   color: #eaf3f5; background: #26343f; box-shadow: none;
 }
