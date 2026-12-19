@@ -62,6 +62,7 @@ class WebShell(private val context: Context) {
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                if (request?.method?.equals("GET", ignoreCase = true) == false) return null
                 val reqUrl = request?.url?.toString() ?: return null
                 if (!shouldProxyCloudMedia(reqUrl)) return null
                 return fetchWithCloudCerts(reqUrl)

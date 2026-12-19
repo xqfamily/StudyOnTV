@@ -853,10 +853,11 @@
       state.feedback = result;
       if (item && item.kpReportUrl && item.kp && item.kp.length) {
         try {
+          var kpSep = item.kpReportUrl.indexOf('?') >= 0 ? '&' : '?';
+          var kpEv = encodeURIComponent(JSON.stringify([{ kp: item.kp, correct: !!result.correct }]));
           var kpXhr = new XMLHttpRequest();
-          kpXhr.open('POST', item.kpReportUrl, true);
-          kpXhr.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
-          kpXhr.send(JSON.stringify({ events: [{ kp: item.kp, correct: !!result.correct }] }));
+          kpXhr.open('GET', item.kpReportUrl + kpSep + 'events=' + kpEv, true);
+          kpXhr.send(null);
         } catch (e) {}
       }
       showFeedback(result, item, written);

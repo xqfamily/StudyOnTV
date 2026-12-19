@@ -59,10 +59,11 @@
       if (!cur || !kpList || !kpList.length) return;
       var url = (cur.game && cur.game.reportUrl) || (cur.lesson && cur.lesson.reportUrl) || '';
       if (!url) return;
+      var kpSep = url.indexOf('?') >= 0 ? '&' : '?';
+      var kpEv = encodeURIComponent(JSON.stringify([{ kp: kpList, correct: !!correct }]));
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', url, true);
-      xhr.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
-      xhr.send(JSON.stringify({ events: [{ kp: kpList, correct: !!correct }] }));
+      xhr.open('GET', url + kpSep + 'events=' + kpEv, true);
+      xhr.send(null);
     } catch (e) {}
   }
 
