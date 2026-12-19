@@ -845,6 +845,155 @@
     return '<div class="sotv-visual-scene">' + svg + badge + '</div>';
   }
 
+  // 数轴区间（两个数之间有几个 / 从第 A 页读到第 B 页共几页）
+  function renderMathBetween(v, isExplain) {
+    var start = parseInt(v.start, 10); if (isNaN(start)) start = 12;
+    var end = parseInt(v.end, 10); if (isNaN(end)) end = 16;
+    var inclusive = v.mode === 'inclusive';
+    var lo = start - 1, hi = end + 1;
+    var totalTicks = Math.max(2, hi - lo);
+    var xLeft = 48, xRight = 552, span = xRight - xLeft;
+    var step = span / totalTicks;
+    var ans = inclusive ? (end - start + 1) : Math.max(0, end - start - 1);
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    svg += '<line x1="28" y1="68" x2="572" y2="68" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>';
+    svg += '<polygon points="572,62 584,68 572,74" fill="#64748b"/>';
+    for (var n = lo; n <= hi; n++) {
+      var x = xLeft + (n - lo) * step;
+      var isEnd = (n === start || n === end);
+      var isMid = (n > start && n < end);
+      var isLit = isExplain && (isMid || (inclusive && isEnd));
+      svg += '<line x1="' + x.toFixed(1) + '" y1="60" x2="' + x.toFixed(1) + '" y2="76" stroke="' + (isEnd ? '#fb923c' : '#94a3b8') + '" stroke-width="2.4"/>';
+      if (isEnd) {
+        svg += '<circle cx="' + x.toFixed(1) + '" cy="46" r="14" fill="' + (isLit ? '#34d399' : '#fb923c') + '" stroke="#fff" stroke-width="2"/>';
+        svg += '<text x="' + x.toFixed(1) + '" y="51" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900">' + n + '</text>';
+      } else if (isLit) {
+        svg += '<circle class="svg-pop-in" cx="' + x.toFixed(1) + '" cy="46" r="13" fill="#34d399"/>';
+        svg += '<text x="' + x.toFixed(1) + '" y="51" text-anchor="middle" fill="#052e16" font-size="13" font-weight="900">' + n + '</text>';
+      } else {
+        svg += '<text x="' + x.toFixed(1) + '" y="48" text-anchor="middle" fill="' + (isMid ? '#e2e8f0' : '#64748b') + '" font-size="13" font-weight="700">' + (isMid && !isExplain ? '?' : n) + '</text>';
+      }
+      svg += '<text x="' + x.toFixed(1) + '" y="94" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700">' + (isMid && !isExplain ? '' : n) + '</text>';
+    }
+    if (isExplain) {
+      svg += '<rect class="svg-pop-in" x="135" y="100" width="330" height="25" rx="12" fill="#065f46" stroke="#34d399" stroke-width="2"/>';
+      var txt = inclusive
+        ? ('头尾都算：' + end + ' - ' + start + ' + 1 = ' + ans + ' 页')
+        : ('不算两头：' + end + ' - ' + start + ' - 1 = ' + ans + ' 个');
+      svg += '<text x="300" y="117" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="900">' + esc(txt) + '</text>';
+    } else {
+      svg += '<rect x="170" y="100" width="260" height="25" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>';
+      svg += '<text x="300" y="117" text-anchor="middle" fill="#fde047" font-size="13" font-weight="900">' + (inclusive ? ('从第 ' + start + ' 页数到第 ' + end + ' 页（含头尾）') : ('数一数 ' + start + ' 和 ' + end + ' 中间有几个？')) + '</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 数位计数器（十位 / 个位穿珠子）
+  function renderMathPlace(v, isExplain) {
+    var tens = Math.max(0, Math.min(9, parseInt(v.tens, 10) || 0));
+    var ones = Math.max(0, Math.min(9, parseInt(v.ones, 10) || 0));
+    var val = parseInt(v.value, 10); if (isNaN(val)) val = tens * 10 + ones;
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    // 底座
+    svg += '<rect x="150" y="92" width="300" height="16" rx="6" fill="#475569" stroke="#94a3b8" stroke-width="1.6"/>';
+    svg += '<rect x="218" y="14" width="10" height="78" rx="4" fill="#94a3b8"/>';
+    svg += '<rect x="372" y="14" width="10" height="78" rx="4" fill="#94a3b8"/>';
+    for (var t = 0; t < tens; t++) {
+      var ty = 82 - t * 11;
+      svg += '<ellipse cx="223" cy="' + ty + '" rx="22" ry="6.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.4"/>';
+    }
+    for (var o = 0; o < ones; o++) {
+      var oy = 82 - o * 11;
+      svg += '<ellipse cx="377" cy="' + oy + '" rx="22" ry="6.5" fill="#fb923c" stroke="#ffedd5" stroke-width="1.4"/>';
+    }
+    svg += '<text x="223" y="105" text-anchor="middle" fill="#e0f2fe" font-size="13" font-weight="900">十位</text>';
+    svg += '<text x="377" y="105" text-anchor="middle" fill="#ffedd5" font-size="13" font-weight="900">个位</text>';
+    svg += '<text x="150" y="56" text-anchor="end" fill="#7dd3fc" font-size="22" font-weight="900">' + tens + '</text>';
+    svg += '<text x="450" y="56" text-anchor="start" fill="#fdba74" font-size="22" font-weight="900">' + ones + '</text>';
+    if (isExplain) {
+      svg += '<rect class="svg-pop-in" x="165" y="110" width="270" height="19" rx="9" fill="#065f46" stroke="#34d399" stroke-width="1.6"/>';
+      svg += '<text x="300" y="124" text-anchor="middle" fill="#ecfdf5" font-size="13" font-weight="900">' + tens + ' 个十 + ' + ones + ' 个一 = ' + val + '</text>';
+    } else {
+      svg += '<text x="300" y="123" text-anchor="middle" fill="#fde047" font-size="13" font-weight="800">十位 ' + tens + ' 颗 · 个位 ' + ones + ' 颗</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 错缝砌砖墙（虚线标出缺口）
+  function renderMathBrick(v, isExplain) {
+    var rows = Math.max(3, parseInt(v.rows, 10) || 5);
+    var cols = Math.max(4, parseInt(v.cols, 10) || 6);
+    var holes = v.holes || [];
+    var holeMap = {};
+    for (var i = 0; i < holes.length; i++) {
+      holeMap[holes[i][0] + '_' + holes[i][1]] = i + 1;
+    }
+    var bw = 66, bh = 20, x0 = 96, y0 = 10;
+    var svg = '<svg viewBox="0 0 600 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="130" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    for (var r = 0; r < rows; r++) {
+      var off = (r % 2 === 1) ? bw / 2 : 0;
+      var y = y0 + r * (bh + 2);
+      if (r % 2 === 1) {
+        svg += '<rect x="' + x0 + '" y="' + y + '" width="' + (bw / 2 - 2) + '" height="' + bh + '" rx="3" fill="#9a3412" stroke="#fed7aa" stroke-width="1"/>';
+      }
+      var maxC = (r % 2 === 1) ? (cols - 1) : cols;
+      for (var c = 0; c < maxC; c++) {
+        var x = x0 + off + c * bw;
+        var hIdx = holeMap[r + '_' + c];
+        if (hIdx) {
+          svg += '<rect class="' + (isExplain ? 'svg-diff-blink' : '') + '" x="' + x + '" y="' + y + '" width="' + (bw - 2) + '" height="' + bh + '" rx="3" fill="' + (isExplain ? 'rgba(52,211,153,0.28)' : 'rgba(251,191,36,0.16)') + '" stroke="' + (isExplain ? '#34d399' : '#fbbf24') + '" stroke-dasharray="4,3" stroke-width="2"/>';
+          if (isExplain) {
+            svg += '<text x="' + (x + bw / 2 - 1) + '" y="' + (y + 15) + '" text-anchor="middle" fill="#fde047" font-size="13" font-weight="900">' + hIdx + '</text>';
+          }
+        } else {
+          svg += '<rect x="' + x + '" y="' + y + '" width="' + (bw - 2) + '" height="' + bh + '" rx="3" fill="#c2410c" stroke="#fed7aa" stroke-width="1"/>';
+        }
+      }
+      if (r % 2 === 1) {
+        svg += '<rect x="' + (x0 + off + maxC * bw) + '" y="' + y + '" width="' + (bw / 2 - 2) + '" height="' + bh + '" rx="3" fill="#9a3412" stroke="#fed7aa" stroke-width="1"/>';
+      }
+    }
+    svg += '<text x="300" y="126" text-anchor="middle" fill="' + (isExplain ? '#6ee7b7' : '#fde047') + '" font-size="13" font-weight="900">' +
+      (isExplain ? ('按层数齐，共缺 ' + holes.length + ' 块砖！') : '提示：每层对齐，一排共 6 块砖') + '</text>';
+    svg += '</svg>';
+    return svg;
+  }
+
+  // 第 N 笔纯图形田字格（前 N-1 笔墨色，待选与后续灰色；讲解态橙色高亮第 N 笔）
+  function renderStrokeNth(v, isExplain) {
+    var paths = v.paths || [];
+    var nth = Math.max(1, parseInt(v.nth, 10) || 1);
+    var total = parseInt(v.total, 10) || paths.length;
+    var ch = v.char || '';
+    var targetName = v.targetName || '';
+    var svg = '<svg viewBox="0 0 600 138" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<rect x="1" y="1" width="598" height="136" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>';
+    // 田字格背景
+    svg += '<rect x="234" y="9" width="120" height="120" rx="12" fill="#fffaf0" stroke="#d4917e" stroke-width="3"/>';
+    svg += '<path d="M294 9 V129 M234 69 H354" stroke="#e9b2a9" stroke-width="1.6" stroke-dasharray="6 5"/>';
+    svg += '<g transform="translate(234 114.5) scale(0.1172 -0.1172)">';
+    for (var i = 0; i < paths.length; i++) {
+      var fill = '#d1d5db';
+      if (i < nth - 1) fill = '#183c47';
+      else if (i === nth - 1 && isExplain) fill = '#ed6828';
+      svg += '<path d="' + esc(paths[i]) + '" fill="' + fill + '"/>';
+    }
+    svg += '</g>';
+    svg += '<text x="386" y="48" fill="#66dac0" font-size="16" font-weight="900">第 ' + nth + ' 笔 / 共 ' + total + ' 笔</text>';
+    if (isExplain) {
+      svg += '<text x="386" y="84" fill="#fde047" font-size="22" font-weight="900">“' + esc(ch) + '” → ' + esc(targetName) + '</text>';
+    } else {
+      svg += '<text x="386" y="82" fill="#cbd5e1" font-size="15" font-weight="800">深色已写，下一笔是？</text>';
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
   function renderVisualHtml(visual, mode) {
     if (!visual || typeof visual !== 'object') return '';
     var isExplain = mode === 'explain';
@@ -861,6 +1010,10 @@
     if (t === 'math_bracket') return '<div class="sotv-visual-card">' + renderMathBracket(visual, isExplain) + '</div>';
     if (t === 'math_clock') return '<div class="sotv-visual-card">' + renderMathClock(visual, isExplain) + '</div>';
     if (t === 'math_shape') return '<div class="sotv-visual-card">' + renderMathShape(visual, isExplain) + '</div>';
+    if (t === 'math_between') return '<div class="sotv-visual-card">' + renderMathBetween(visual, isExplain) + '</div>';
+    if (t === 'math_place') return '<div class="sotv-visual-card">' + renderMathPlace(visual, isExplain) + '</div>';
+    if (t === 'math_brick') return '<div class="sotv-visual-card">' + renderMathBrick(visual, isExplain) + '</div>';
+    if (t === 'stroke_nth') return '<div class="sotv-visual-card">' + renderStrokeNth(visual, isExplain) + '</div>';
     if (t === 'story_scene') return renderStoryScene(visual, isExplain);
     return '';
   }

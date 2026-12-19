@@ -355,10 +355,17 @@
         button.setAttribute('data-opt', index);
         var letter = document.createElement('span'); letter.className = 'letter'; letter.textContent = String.fromCharCode(65 + index);
         var label = document.createElement('span'); label.className = 'opt-text';
-        var renderVal = (isStoryRead(item))
-          ? ('[[hz:' + value + ']]')
-          : ((item.type === 'pinyin_seq' && !/\[\[py:/.test(String(value))) ? ('[[py:' + value + ']]') : value);
-        if (window.SOTV_KID) window.SOTV_KID.renderText(label, renderVal); else label.textContent = value;
+        if (item.strokeCards && item.strokeCards.length === item.a.length && item.strokeCards[index] && item.strokeCards[index].path) {
+          button.setAttribute('aria-label', String(value || ''));
+          button.setAttribute('title', String(value || ''));
+          label.innerHTML = '<svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true" style="display:block;margin:0 auto;">' +
+            '<path d="' + String(item.strokeCards[index].path).replace(/"/g, '') + '" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        } else {
+          var renderVal = (isStoryRead(item))
+            ? ('[[hz:' + value + ']]')
+            : ((item.type === 'pinyin_seq' && !/\[\[py:/.test(String(value))) ? ('[[py:' + value + ']]') : value);
+          if (window.SOTV_KID) window.SOTV_KID.renderText(label, renderVal); else label.textContent = value;
+        }
         button.appendChild(letter); button.appendChild(label); options.appendChild(button);
       });
       if (item.type === 'multiple') addSubmit(options, '确认所选答案');
