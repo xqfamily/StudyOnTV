@@ -56,6 +56,35 @@
     cur.playAudio(url, fallbackText || '');
   }
 
+  function preloadAudioUrl(url) {
+    try {
+      if (!cur || !url || url.indexOf('http') !== 0) return;
+      if (!cur.preloadedMap) cur.preloadedMap = {};
+      if (cur.preloadedMap[url]) return;
+      cur.preloadedMap[url] = true;
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.send(null);
+    } catch (e) {}
+  }
+
+  function preloadLiteracyAround(idx) {
+    if (!cur || !cur.game) return;
+    var cards = cur.game.cards || [];
+    for (var k = idx; k < Math.min(cards.length, idx + 3); k++) {
+      if (cards[k] && cards[k].leadAudio) preloadAudioUrl(cards[k].leadAudio);
+    }
+  }
+
+  function preloadCheckAudios(chk) {
+    if (!chk) return;
+    if (chk.sentenceAudio) preloadAudioUrl(chk.sentenceAudio);
+    var arr = chk.blanks || chk.slots || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].wrongAudio) preloadAudioUrl(arr[i].wrongAudio);
+    }
+  }
+
   function reportKp(kpList, correct) {
     try {
       if (!cur || !kpList || !kpList.length) return;
@@ -698,6 +727,8 @@
         triggerLiteracyLearnAction(+this.getAttribute('data-lh-act'));
       };
     }
+    // 静默预加载当前字与接下来 2 个字的领读音频，点「领读」秒出声
+    preloadLiteracyAround(cur.lhIdx);
   }
 
   function playLiteracyDemo() {
@@ -842,6 +873,7 @@
     } else {
       renderOrderPairCheck(chk);
     }
+    preloadCheckAudios(chk);
   }
 
   function renderSentenceFillCheck(chk) {
