@@ -497,13 +497,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 7.5vh;
-  margin-bottom: 1.2vh;
+  min-height: 9.2vh;
+  margin-bottom: 1vh;
 }
 .lh-pinyin {
-  font-size: 6.8vh;
+  font-size: 8.6vh;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.08;
   letter-spacing: 0.04em;
   color: #f8fafc;
 }
@@ -543,9 +543,9 @@
 }
 .lh-tianzige-wrap {
   position: relative;
-  width: 39vh;
-  height: 39vh;
-  margin: 0.4vh 0 2vh;
+  width: 37vh;
+  height: 37vh;
+  margin: 0.4vh 0 1.8vh;
   border-radius: 3vh;
   background: linear-gradient(180deg, #1b2a44, #111c30);
   border: 0.5vh solid rgba(251, 191, 36, 0.55);
@@ -674,12 +674,12 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  margin: 0.6vh 0.45vw;
+  margin: 0.7vh 0.62vw;
 }
 .lh-tok-py {
-  font-size: 2.5vh;
-  font-weight: 800;
-  min-height: 3.2vh;
+  font-size: 3.4vh;
+  font-weight: 900;
+  min-height: 4.3vh;
   line-height: 1.15;
   color: #bae6fd;
 }
@@ -753,10 +753,10 @@
   background: linear-gradient(160deg, #114b3a, #0a3327);
 }
 .lh-slot-prompt {
-  font-size: 5.2vh;
+  font-size: 6.4vh;
   font-weight: 900;
   color: #f8fafc;
-  line-height: 1.2;
+  line-height: 1.18;
   margin-bottom: 1.2vh;
 }
 .lh-slot-prompt.is-hz {
@@ -813,8 +813,8 @@
   cursor: pointer;
 }
 .lh-opt-card.is-py {
-  font-size: 4.6vh;
-  min-width: 13.5vw;
+  font-size: 5.8vh;
+  min-width: 14.5vw;
 }
 .lh-opt-card.is-py .sotv-py {
   font-size: 1em;
