@@ -685,8 +685,8 @@
           '<div class="lh-sub-tip" id="lhSubTip">' + esc(tipText) + '</div>' +
           '<div class="lh-actions">' +
             '<button class="lh-btn" data-lh-act="0">' + SPEAKER_SVG + '<span style="margin-left:0.6vw;">领读 + 笔顺</span></button>' +
-            '<button class="lh-btn kind-know focused" data-lh-act="1">✅ 已熟练（进验收）</button>' +
-            '<button class="lh-btn kind-hard" data-lh-act="2">🔁 不熟（再加强）</button>' +
+            '<button class="lh-btn kind-know focused" data-lh-act="1">✓ 已熟练（进验收）</button>' +
+            '<button class="lh-btn kind-hard" data-lh-act="2">↺ 不熟（再加强）</button>' +
           '</div>' +
         '</div></div>' +
         renderFooter([['上键', '随时领读看笔顺'], ['左右', '选按钮'], ['OK', '确认'], ['返回', '退出']]) +
@@ -718,7 +718,7 @@
     var tip = cur.container.querySelector('#lhSubTip');
     if (tip) {
       tip.className = 'lh-sub-tip warn';
-      tip.textContent = '🔊 ' + (c.leadSpeech || ('跟着读：' + c.hz));
+      tip.textContent = '正在领读：' + (c.leadSpeech || ('跟着读：' + c.hz));
     }
     if (c.leadAudio) playAudio(c.leadAudio, c.leadSpeech || c.hz);
     else if (c.sound) playAudio(c.sound, c.hz);
@@ -889,7 +889,7 @@
       '<div class="tvg-root">' +
         renderHeader(cur.lhCheckIdx, checks.length, '句子补字验收 ' + (cur.lhCheckIdx + 1) + ' / ' + checks.length) +
         '<div class="tvg-stage"><div class="lh-stage">' +
-          '<div class="lh-verify-title">📝 ' + esc(chk.title || '把刚学过的字填回句子里') + '</div>' +
+          '<div class="lh-verify-title">【句子补字】' + esc(chk.title || '把刚学过的字填回句子里') + '</div>' +
           '<div class="lh-sent-board">' + tokHtml.join('') + '</div>' +
           '<div class="lh-opts-row">' + optHtml.join('') + '</div>' +
           '<div class="lh-feedback" id="lhFeedback">用左右键选出正确的汉字，按 OK 填进黄色空框！</div>' +
@@ -939,7 +939,7 @@
       '<div class="tvg-root">' +
         renderHeader(cur.lhCheckIdx, checks.length, '有序配对验收 ' + (cur.lhCheckIdx + 1) + ' / ' + checks.length) +
         '<div class="tvg-stage"><div class="lh-stage">' +
-          '<div class="lh-verify-title">🎯 ' + esc(chk.title || '按顺序完成配对验收') + '</div>' +
+          '<div class="lh-verify-title">【有序配对】' + esc(chk.title || '按顺序完成配对验收') + '</div>' +
           '<div class="lh-slots-row">' + slotHtml.join('') + '</div>' +
           '<div class="lh-opts-row">' + optHtml.join('') + '</div>' +
           '<div class="lh-feedback" id="lhFeedback">先看高亮框，再从下面乱序卡片里找出正确配对！</div>' +
@@ -1002,7 +1002,7 @@
         cur.locked = true;
         if (fb) {
           fb.className = 'lh-feedback ok';
-          fb.textContent = isSentence ? ('🎉 太棒啦！完整句子：' + chk.sentence) : '🎉 这一组全部配对成功！';
+          fb.textContent = isSentence ? ('太棒啦！完整句子：' + chk.sentence) : '这一组全部配对成功！';
         }
         if (isSentence && chk.sentenceAudio) {
           playAudio(chk.sentenceAudio, chk.sentence);
@@ -1015,7 +1015,7 @@
       } else {
         if (fb) {
           fb.className = 'lh-feedback ok';
-          fb.textContent = '✨ 选对啦！接着填下一个空吧！';
+          fb.textContent = '选对啦！接着填下一个空吧！';
         }
       }
     } else {
@@ -1048,9 +1048,9 @@
     var pList = cur.lhPracticedList || [];
     var hList = cur.lhHardList || [];
     var pillHtml = [];
-    for (var i = 0; i < mList.length; i++) pillHtml.push('<span class="lh-sum-pill ok">🌟 ' + esc(mList[i]) + '</span>');
-    for (var j = 0; j < pList.length; j++) pillHtml.push('<span class="lh-sum-pill prac">🟡 ' + esc(pList[j]) + '</span>');
-    for (var k = 0; k < hList.length; k++) pillHtml.push('<span class="lh-sum-pill hard">🔁 ' + esc(hList[k]) + '</span>');
+    for (var i = 0; i < mList.length; i++) pillHtml.push('<span class="lh-sum-pill ok">★ ' + esc(mList[i]) + '</span>');
+    for (var j = 0; j < pList.length; j++) pillHtml.push('<span class="lh-sum-pill prac">● ' + esc(pList[j]) + '</span>');
+    for (var k = 0; k < hList.length; k++) pillHtml.push('<span class="lh-sum-pill hard">↺ ' + esc(hList[k]) + '</span>');
 
     var subText = '独立真学会 ' + mList.length + ' 字 · 领读巩固 ' + pList.length + ' 字 · 待回炉 ' + hList.length + ' 字 · 用时 ' + sec + ' 秒';
     cur.container.innerHTML =
