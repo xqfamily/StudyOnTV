@@ -685,8 +685,8 @@
           '<div class="lh-sub-tip" id="lhSubTip">' + esc(tipText) + '</div>' +
           '<div class="lh-actions">' +
             '<button class="lh-btn" data-lh-act="0">' + SPEAKER_SVG + '<span style="margin-left:0.6vw;">领读 + 笔顺</span></button>' +
-            '<button class="lh-btn kind-know focused" data-lh-act="1">✓ 已熟练（进验收）</button>' +
-            '<button class="lh-btn kind-hard" data-lh-act="2">↺ 不熟（再加强）</button>' +
+            '<button class="lh-btn kind-know focused" data-lh-act="1">已熟练（进验收）</button>' +
+            '<button class="lh-btn kind-hard" data-lh-act="2">不熟（再加强）</button>' +
           '</div>' +
         '</div></div>' +
         renderFooter([['上键', '随时领读看笔顺'], ['左右', '选按钮'], ['OK', '确认'], ['返回', '退出']]) +
@@ -1048,9 +1048,9 @@
     var pList = cur.lhPracticedList || [];
     var hList = cur.lhHardList || [];
     var pillHtml = [];
-    for (var i = 0; i < mList.length; i++) pillHtml.push('<span class="lh-sum-pill ok">★ ' + esc(mList[i]) + '</span>');
-    for (var j = 0; j < pList.length; j++) pillHtml.push('<span class="lh-sum-pill prac">● ' + esc(pList[j]) + '</span>');
-    for (var k = 0; k < hList.length; k++) pillHtml.push('<span class="lh-sum-pill hard">↺ ' + esc(hList[k]) + '</span>');
+    for (var i = 0; i < mList.length; i++) pillHtml.push('<span class="lh-sum-pill ok">学会·' + esc(mList[i]) + '</span>');
+    for (var j = 0; j < pList.length; j++) pillHtml.push('<span class="lh-sum-pill prac">巩固·' + esc(pList[j]) + '</span>');
+    for (var k = 0; k < hList.length; k++) pillHtml.push('<span class="lh-sum-pill hard">加强·' + esc(hList[k]) + '</span>');
 
     var subText = '独立真学会 ' + mList.length + ' 字 · 领读巩固 ' + pList.length + ' 字 · 待回炉 ' + hList.length + ' 字 · 用时 ' + sec + ' 秒';
     cur.container.innerHTML =

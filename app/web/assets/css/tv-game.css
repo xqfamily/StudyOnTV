@@ -628,6 +628,11 @@
   align-items: center;
   justify-content: center;
 }
+.lh-btn svg {
+  width: 3.4vh;
+  height: 3.4vh;
+  flex-shrink: 0;
+}
 .lh-btn.kind-know {
   border-color: rgba(52, 211, 153, 0.55);
   background: linear-gradient(160deg, #12493a, #0b3329);
