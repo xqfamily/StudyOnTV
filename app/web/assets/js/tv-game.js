@@ -58,13 +58,18 @@
 
   function preloadAudioUrl(url) {
     try {
-      if (!cur || !url || url.indexOf('http') !== 0) return;
+      if (!cur || !url) return;
+      // 支持 url1|url2 拼接音频逐段静默预热
+      var parts = String(url).split('|');
       if (!cur.preloadedMap) cur.preloadedMap = {};
-      if (cur.preloadedMap[url]) return;
-      cur.preloadedMap[url] = true;
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', url, true);
-      xhr.send(null);
+      for (var i = 0; i < parts.length; i++) {
+        var u = parts[i];
+        if (!u || u.indexOf('http') !== 0 || cur.preloadedMap[u]) continue;
+        cur.preloadedMap[u] = true;
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', u, true);
+        xhr.send(null);
+      }
     } catch (e) {}
   }
 
