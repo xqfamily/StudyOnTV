@@ -484,3 +484,380 @@
   color: #f8fafc;
   font-weight: 800;
 }
+
+/* ==================== 引擎 5：大屏识字学堂（单字领读 + 配对/句子补字验收） ==================== */
+.lh-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.lh-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 7.5vh;
+  margin-bottom: 1.2vh;
+}
+.lh-pinyin {
+  font-size: 6.8vh;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+}
+.lh-pinyin .sotv-py {
+  font-size: 1em;
+}
+.lh-pinyin-hidden {
+  display: inline-block;
+  padding: 0.6vh 2.4vw;
+  border-radius: 2vh;
+  background: rgba(250, 204, 21, 0.18);
+  border: 0.35vh dashed #facc15;
+  color: #fde047;
+  font-size: 4.4vh;
+  font-weight: 900;
+}
+.lh-poly-tag {
+  display: inline-block;
+  margin-right: 1.4vw;
+  padding: 0.5vh 1.1vw;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1e1b0a;
+  font-size: 2.3vh;
+  font-weight: 900;
+}
+.lh-word-chip {
+  display: inline-block;
+  margin-left: 1.6vw;
+  padding: 0.5vh 1.3vw;
+  border-radius: 1.4vh;
+  background: rgba(56, 189, 248, 0.18);
+  border: 0.25vh solid rgba(125, 211, 252, 0.5);
+  color: #bae6fd;
+  font-size: 3.1vh;
+  font-weight: 800;
+}
+.lh-tianzige-wrap {
+  position: relative;
+  width: 39vh;
+  height: 39vh;
+  margin: 0.4vh 0 2vh;
+  border-radius: 3vh;
+  background: linear-gradient(180deg, #1b2a44, #111c30);
+  border: 0.5vh solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.lh-tianzige-wrap.animating {
+  border-color: #fde047;
+  box-shadow: 0 0 0 0.5vh rgba(253, 224, 71, 0.45), 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+.lh-grid-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lh-char-svg {
+  position: relative;
+  width: 84%;
+  height: 84%;
+  z-index: 2;
+}
+.lh-char-fallback {
+  position: relative;
+  z-index: 2;
+  font-family: "KaiTi", "STKaiti", "楷体", serif;
+  font-size: 28vh;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+}
+.lh-stroke-badge {
+  position: absolute;
+  right: 1.2vh;
+  bottom: 1vh;
+  z-index: 3;
+  padding: 0.35vh 0.9vw;
+  border-radius: 1vh;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 197, 255, 0.35);
+  color: #fde68a;
+  font-size: 2.1vh;
+  font-weight: 800;
+}
+.lh-sub-tip {
+  min-height: 3.6vh;
+  margin-bottom: 1.8vh;
+  font-size: 2.5vh;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-align: center;
+}
+.lh-sub-tip.warn {
+  color: #fcd34d;
+}
+.lh-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92%;
+}
+.lh-btn {
+  min-width: 23vw;
+  height: 9.6vh;
+  margin: 0 1.2vw;
+  padding: 0 1.6vw;
+  border-radius: 2.2vh;
+  border: 0.42vh solid rgba(148, 197, 255, 0.38);
+  background: linear-gradient(160deg, #1f3354, #14223a);
+  color: #f8fafc;
+  font-size: 3.1vh;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lh-btn.kind-know {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: linear-gradient(160deg, #12493a, #0b3329);
+}
+.lh-btn.kind-hard {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: linear-gradient(160deg, #4b3216, #32200d);
+}
+.lh-btn.focused {
+  background: linear-gradient(160deg, #fde68a, #f59e0b);
+  border-color: #fffbeb;
+  color: #1e1b0a;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 0.5vh rgba(253, 224, 71, 0.58);
+}
+
+/* 验收阶段：通用提示与选项大卡片 */
+.lh-verify-title {
+  font-size: 3.1vh;
+  font-weight: 900;
+  color: #fde68a;
+  margin-bottom: 2vh;
+  text-align: center;
+}
+.lh-sent-board {
+  width: 94%;
+  padding: 2.6vh 2.4vw;
+  margin-bottom: 3vh;
+  border-radius: 2.8vh;
+  background: linear-gradient(160deg, #16243d, #0f1a2e);
+  border: 0.4vh solid rgba(125, 211, 252, 0.35);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  line-height: 1.4;
+}
+.lh-tok {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0.6vh 0.45vw;
+}
+.lh-tok-py {
+  font-size: 2.5vh;
+  font-weight: 800;
+  min-height: 3.2vh;
+  line-height: 1.15;
+  color: #bae6fd;
+}
+.lh-tok-py .sotv-py {
+  font-size: 1em;
+}
+.lh-tok-ch {
+  font-size: 5.4vh;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.15;
+}
+.lh-tok-punct {
+  font-size: 5vh;
+  font-weight: 900;
+  color: #94a3b8;
+  margin: 0 0.25vw 0.4vh;
+}
+.lh-tok.blank .lh-tok-ch {
+  min-width: 7.4vh;
+  height: 7.4vh;
+  line-height: 7vh;
+  text-align: center;
+  border-radius: 1.5vh;
+  border: 0.4vh dashed rgba(250, 204, 21, 0.65);
+  background: rgba(250, 204, 21, 0.12);
+  color: #fde047;
+}
+.lh-tok.blank.current .lh-tok-ch {
+  border-style: solid;
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.28);
+  box-shadow: 0 0 0 0.45vh rgba(253, 224, 71, 0.45);
+}
+.lh-tok.blank.filled .lh-tok-ch {
+  border-style: solid;
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.28);
+  color: #ecfdf5;
+}
+
+/* 有序配对槽位行 */
+.lh-slots-row {
+  width: 96%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  margin-bottom: 3.4vh;
+}
+.lh-slot {
+  flex: 1;
+  max-width: 17.5vw;
+  margin: 0 0.7vw;
+  padding: 1.6vh 0.8vw;
+  border-radius: 2.2vh;
+  border: 0.4vh solid rgba(148, 197, 255, 0.35);
+  background: linear-gradient(160deg, #1b2c4a, #121f36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.lh-slot.current {
+  border-color: #fde047;
+  background: linear-gradient(160deg, #2d3e62, #1b2b48);
+  box-shadow: 0 0 0 0.45vh rgba(253, 224, 71, 0.5);
+  transform: scale(1.05);
+}
+.lh-slot.filled {
+  border-color: #34d399;
+  background: linear-gradient(160deg, #114b3a, #0a3327);
+}
+.lh-slot-prompt {
+  font-size: 5.2vh;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.2;
+  margin-bottom: 1.2vh;
+}
+.lh-slot-prompt.is-hz {
+  font-size: 6.4vh;
+}
+.lh-slot-prompt .sotv-py {
+  font-size: 1em;
+}
+.lh-slot-ans {
+  min-width: 11vw;
+  min-height: 7vh;
+  padding: 0.4vh 0.8vw;
+  border-radius: 1.4vh;
+  border: 0.35vh dashed rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4.8vh;
+  font-weight: 900;
+  color: #fde047;
+}
+.lh-slot.filled .lh-slot-ans {
+  border-style: solid;
+  border-color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.28);
+  color: #ffffff;
+}
+.lh-slot.filled .lh-slot-ans .sotv-py {
+  font-size: 0.86em;
+}
+
+/* 下方乱序大卡片行 */
+.lh-opts-row {
+  width: 96%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.lh-opt-card {
+  min-width: 12.8vw;
+  height: 14.5vh;
+  margin: 0.8vh 0.9vw;
+  padding: 0 1.2vw;
+  border-radius: 2.2vh;
+  border: 0.42vh solid rgba(148, 197, 255, 0.4);
+  background: linear-gradient(160deg, #24385c, #172642);
+  color: #f8fafc;
+  font-size: 7.4vh;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.lh-opt-card.is-py {
+  font-size: 4.6vh;
+  min-width: 13.5vw;
+}
+.lh-opt-card.is-py .sotv-py {
+  font-size: 1em;
+}
+.lh-opt-card.focused {
+  background: linear-gradient(160deg, #fde68a, #f59e0b);
+  border-color: #fffbeb;
+  color: #1e1b0a;
+  transform: scale(1.08);
+  box-shadow: 0 0 0 0.5vh rgba(253, 224, 71, 0.62);
+}
+.lh-opt-card.focused .sotv-py-ini { color: #0369a1 !important; }
+.lh-opt-card.focused .sotv-py-med { color: #047857 !important; }
+.lh-opt-card.focused .sotv-py-fin,
+.lh-opt-card.focused .sotv-py-whole { color: #c2410c !important; }
+.lh-opt-card.wrong {
+  background: linear-gradient(160deg, #d97706, #b45309) !important;
+  border-color: #fde68a !important;
+  color: #fff !important;
+}
+.lh-opt-card.used {
+  opacity: 0.22;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.lh-feedback {
+  min-height: 4.2vh;
+  margin-top: 1.6vh;
+  font-size: 2.8vh;
+  font-weight: 900;
+  color: #fde68a;
+  text-align: center;
+}
+.lh-feedback.ok { color: #6ee7b7; }
+.lh-feedback.warn { color: #fcd34d; }
+.lh-sum-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 2.2vh;
+}
+.lh-sum-pill {
+  margin: 0.5vh 0.5vw;
+  padding: 0.6vh 1.2vw;
+  border-radius: 1.2vh;
+  font-size: 2.8vh;
+  font-weight: 900;
+  border: 0.25vh solid rgba(255, 255, 255, 0.25);
+}
+.lh-sum-pill.ok { background: rgba(16, 185, 129, 0.24); border-color: #34d399; color: #d1fae5; }
+.lh-sum-pill.prac { background: rgba(250, 204, 21, 0.2); border-color: #facc15; color: #fef08a; }
+.lh-sum-pill.hard { background: rgba(245, 158, 11, 0.22); border-color: #fb923c; color: #ffedd5; }

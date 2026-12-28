@@ -37,6 +37,8 @@
     if (!cur) return;
     window.clearTimeout(cur.timer);
     window.clearTimeout(cur.audioTimer);
+    window.clearInterval(cur.animTimer);
+    cur.animTimer = 0;
     if (cur.strokeGame) {
       try { cur.strokeGame.dispose(); } catch (e) {}
       cur.strokeGame = null;
@@ -132,7 +134,17 @@
   function restartGame() {
     if (!cur) return;
     var lsn = cur.lesson, container = cur.container, opts = { playAudio: cur.playAudio, onExit: cur.onExit };
-    if (lsn && lsn.game && lsn.game.engine === 'match_grid') {
+    if (lsn && lsn.game && lsn.game.engine === 'literacy_hall') {
+      lsn = JSON.parse(JSON.stringify(lsn));
+      lsn.game.cards = shuffleCopy(lsn.game.cards);
+      if (lsn.game.checks) {
+        for (var ci = 0; ci < lsn.game.checks.length; ci++) {
+          if (lsn.game.checks[ci].options) {
+            lsn.game.checks[ci].options = shuffleCopy(lsn.game.checks[ci].options);
+          }
+        }
+      }
+    } else if (lsn && lsn.game && lsn.game.engine === 'match_grid') {
       lsn = JSON.parse(JSON.stringify(lsn));
       lsn.game.cards = shuffleCopy(lsn.game.cards);
     } else if (lsn && lsn.game && lsn.game.rounds) {
@@ -599,6 +611,473 @@
     }
   }
 
+  /* ==================== 引擎 5：大屏识字学堂（单字领读 + 配对/句子补字防蒙混验收） ==================== */
+  var TIANZIGE_BG_SVG =
+    '<svg class="lh-grid-bg" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true">' +
+      '<line x1="100" y1="0" x2="100" y2="200" stroke="rgba(251,191,36,0.28)" stroke-width="2" stroke-dasharray="8 8"/>' +
+      '<line x1="0" y1="100" x2="200" y2="100" stroke="rgba(251,191,36,0.28)" stroke-width="2" stroke-dasharray="8 8"/>' +
+      '<line x1="0" y1="0" x2="200" y2="200" stroke="rgba(251,191,36,0.12)" stroke-width="1.5" stroke-dasharray="6 10"/>' +
+      '<line x1="200" y1="0" x2="0" y2="200" stroke="rgba(251,191,36,0.12)" stroke-width="1.5" stroke-dasharray="6 10"/>' +
+    '</svg>';
+
+  function buildCharSvg(paths, activeStep) {
+    if (!paths || !paths.length) return '';
+    var parts = [];
+    for (var i = 0; i < paths.length; i++) {
+      var fill = '#ffffff';
+      if (activeStep >= 0) {
+        if (i < activeStep) fill = '#ffffff';
+        else if (i === activeStep) fill = '#facc15';
+        else fill = 'rgba(148,163,184,0.22)';
+      }
+      parts.push('<path d="' + esc(paths[i]) + '" fill="' + fill + '"/>');
+    }
+    return '<svg class="lh-char-svg" viewBox="0 0 1024 1024" aria-hidden="true">' +
+      '<g transform="translate(0,900) scale(1,-1)">' + parts.join('') + '</g></svg>';
+  }
+
+  function renderLiteracyLearn() {
+    clearTimers();
+    var cards = cur.game.cards || [];
+    if (cur.lhIdx >= cards.length) {
+      startLiteracyVerify();
+      return;
+    }
+    var c = cards[cur.lhIdx];
+    cur.phase = 'lh_learn';
+    cur.locked = false;
+    // 默认焦点放在中间「已熟练」，按左/上随时领读看笔顺，按右标不熟
+    cur.focusIdx = 1;
+    cur.lhRevealed = !cur.game.hidePinyin || !!cur.lhAssisted[c.hz];
+
+    var topHtml = '';
+    if (c.polyCount && c.polyCount > 1) {
+      topHtml += '<span class="lh-poly-tag">' + c.polyCount + '音多音字</span>';
+    }
+    if (cur.lhRevealed) {
+      topHtml += '<span class="lh-pinyin">' + renderPyHtml(c.py) + '</span>';
+    } else {
+      topHtml += '<span class="lh-pinyin-hidden">? 自己先拼读</span>';
+    }
+    if (cur.lhRevealed && c.word) {
+      topHtml += '<span class="lh-word-chip">' + esc(c.word) + '</span>';
+    }
+
+    var charInner = (c.paths && c.paths.length)
+      ? buildCharSvg(c.paths, -1)
+      : '<div class="lh-char-fallback">' + esc(c.hz) + '</div>';
+    var strokeBadge = c.strokeCount ? ('共 ' + c.strokeCount + ' 画') : '';
+
+    var tipText = cur.lhAssisted[c.hz]
+      ? '已听领读示范 · 学完本批后需通过配对/句子验收才算学会哦！'
+      : '先看拼音自己大声读一读 · 不会就按「上键」听领读看笔顺';
+
+    cur.container.innerHTML =
+      '<div class="tvg-root">' +
+        renderHeader(cur.lhIdx, cards.length, '认字 ' + (cur.lhIdx + 1) + ' / ' + cards.length + '（学完大验收）') +
+        '<div class="tvg-stage"><div class="lh-stage">' +
+          '<div class="lh-top-bar" id="lhTopBar">' + topHtml + '</div>' +
+          '<div class="lh-tianzige-wrap" id="lhTzWrap">' +
+            TIANZIGE_BG_SVG +
+            '<div id="lhCharHost" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">' + charInner + '</div>' +
+            (strokeBadge ? '<div class="lh-stroke-badge" id="lhStrokeBadge">' + esc(strokeBadge) + '</div>' : '') +
+          '</div>' +
+          '<div class="lh-sub-tip" id="lhSubTip">' + esc(tipText) + '</div>' +
+          '<div class="lh-actions">' +
+            '<button class="lh-btn" data-lh-act="0">' + SPEAKER_SVG + '<span style="margin-left:0.6vw;">领读 + 笔顺</span></button>' +
+            '<button class="lh-btn kind-know focused" data-lh-act="1">✅ 已熟练（进验收）</button>' +
+            '<button class="lh-btn kind-hard" data-lh-act="2">🔁 不熟（再加强）</button>' +
+          '</div>' +
+        '</div></div>' +
+        renderFooter([['上键', '随时领读看笔顺'], ['左右', '选按钮'], ['OK', '确认'], ['返回', '退出']]) +
+      '</div>';
+
+    var btns = cur.container.querySelectorAll('[data-lh-act]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].onclick = function () {
+        triggerLiteracyLearnAction(+this.getAttribute('data-lh-act'));
+      };
+    }
+  }
+
+  function playLiteracyDemo() {
+    var cards = cur.game.cards || [];
+    var c = cards[cur.lhIdx];
+    if (!c) return;
+    cur.lhAssisted[c.hz] = true;
+    cur.lhRevealed = true;
+
+    var topBar = cur.container.querySelector('#lhTopBar');
+    if (topBar) {
+      var h = '';
+      if (c.polyCount && c.polyCount > 1) h += '<span class="lh-poly-tag">' + c.polyCount + '音多音字</span>';
+      h += '<span class="lh-pinyin">' + renderPyHtml(c.py) + '</span>';
+      if (c.word) h += '<span class="lh-word-chip">' + esc(c.word) + '</span>';
+      topBar.innerHTML = h;
+    }
+    var tip = cur.container.querySelector('#lhSubTip');
+    if (tip) {
+      tip.className = 'lh-sub-tip warn';
+      tip.textContent = '🔊 ' + (c.leadSpeech || ('跟着读：' + c.hz));
+    }
+    if (c.leadAudio) playAudio(c.leadAudio, c.leadSpeech || c.hz);
+    else if (c.sound) playAudio(c.sound, c.hz);
+
+    // 若有矢量笔顺路径，逐笔暖金高亮演示运笔顺序
+    window.clearInterval(cur.animTimer);
+    cur.animTimer = 0;
+    if (c.paths && c.paths.length) {
+      var wrap = cur.container.querySelector('#lhTzWrap');
+      var host = cur.container.querySelector('#lhCharHost');
+      var badge = cur.container.querySelector('#lhStrokeBadge');
+      if (wrap) wrap.classList.add('animating');
+      var step = 0;
+      var renderStep = function () {
+        if (!cur || cur.phase !== 'lh_learn') return;
+        if (step >= c.paths.length) {
+          window.clearInterval(cur.animTimer);
+          cur.animTimer = 0;
+          if (wrap) wrap.classList.remove('animating');
+          if (host) host.innerHTML = buildCharSvg(c.paths, -1);
+          if (badge) badge.textContent = '共 ' + c.paths.length + ' 画 · 演示完毕';
+          return;
+        }
+        if (host) host.innerHTML = buildCharSvg(c.paths, step);
+        var nm = (c.strokeNames && c.strokeNames[step]) ? (' · ' + c.strokeNames[step]) : '';
+        if (badge) badge.textContent = '第 ' + (step + 1) + '/' + c.paths.length + ' 笔' + nm;
+        step++;
+      };
+      renderStep();
+      cur.animTimer = window.setInterval(renderStep, 620);
+    }
+  }
+
+  function triggerLiteracyLearnAction(actIdx) {
+    if (!cur || cur.locked || cur.phase !== 'lh_learn') return;
+    var cards = cur.game.cards || [];
+    var c = cards[cur.lhIdx];
+    if (!c) return;
+    if (actIdx === 0) {
+      playLiteracyDemo();
+      return;
+    }
+    if (actIdx === 1) {
+      // 已熟练：不直接记真学会，推进下一字并等本批结束统一防蒙混验收
+      playSfx('right');
+      cur.lhIdx++;
+      renderLiteracyLearn();
+      return;
+    }
+    if (actIdx === 2) {
+      // 不熟：立刻上报薄弱并轻播领读一次，稍后同样进验收巩固
+      cur.locked = true;
+      cur.lhMarkedHard[c.hz] = true;
+      cur.lhAssisted[c.hz] = true;
+      reportKp(c.kp, false);
+      playLiteracyDemo();
+      var tip = cur.container.querySelector('#lhSubTip');
+      if (tip) {
+        tip.className = 'lh-sub-tip warn';
+        tip.textContent = '已记入重点加强本！听完读音马上进入下一个字…';
+      }
+      cur.timer = window.setTimeout(function () {
+        if (!cur) return;
+        cur.locked = false;
+        cur.lhIdx++;
+        renderLiteracyLearn();
+      }, 1700);
+    }
+  }
+
+  function startLiteracyVerify() {
+    clearTimers();
+    var checks = cur.game.checks || [];
+    if (!checks.length) {
+      renderLiteracySummary();
+      return;
+    }
+    cur.phase = 'lh_verify';
+    cur.lhCheckIdx = 0;
+    renderLiteracyCheck();
+  }
+
+  function settleVerifyChar(hz, failedInCheck) {
+    if (!hz || cur.lhSettled[hz]) return;
+    cur.lhSettled[hz] = true;
+    var isFailed = !!failedInCheck || !!cur.lhVerifyFailed[hz] || !!cur.lhMarkedHard[hz];
+    if (isFailed) {
+      cur.lhHardList.push(hz);
+      // 若此前未报过错，再补报一次薄弱
+      if (!cur.lhReportedWrong[hz]) {
+        cur.lhReportedWrong[hz] = true;
+        reportKp(['hz:' + hz], false);
+      }
+    } else if (!cur.lhAssisted[hz]) {
+      // 方案 A：未点领读 + 验收一次选对 = 真正独立学会！
+      cur.lhMasteredList.push(hz);
+      reportKp(['hz:' + hz], true);
+    } else {
+      // 方案 A：听过领读 + 验收一次选对 = 跟读巩固过关（暂不刷独立熟练度）
+      cur.lhPracticedList.push(hz);
+    }
+  }
+
+  function renderLiteracyCheck() {
+    clearTimers();
+    var checks = cur.game.checks || [];
+    if (cur.lhCheckIdx >= checks.length) {
+      renderLiteracySummary();
+      return;
+    }
+    var chk = checks[cur.lhCheckIdx];
+    cur.phase = 'lh_verify';
+    cur.locked = false;
+    cur.lhSlotPos = 0;
+    cur.lhUsedOpt = {};
+    cur.lhSlotTriedWrong = false;
+    cur.focusIdx = 0;
+
+    if (chk.type === 'sentence_fill') {
+      renderSentenceFillCheck(chk);
+    } else {
+      renderOrderPairCheck(chk);
+    }
+  }
+
+  function renderSentenceFillCheck(chk) {
+    var checks = cur.game.checks || [];
+    var tokHtml = [];
+    var blankOrder = 0;
+    for (var i = 0; i < chk.tokens.length; i++) {
+      var t = chk.tokens[i];
+      if (!t.isCjk) {
+        tokHtml.push('<span class="lh-tok-punct">' + esc(t.ch) + '</span>');
+      } else if (t.isBlank) {
+        var isCur = (blankOrder === cur.lhSlotPos);
+        var isFilled = (blankOrder < cur.lhSlotPos);
+        var cls = 'lh-tok blank' + (isCur ? ' current' : '') + (isFilled ? ' filled' : '');
+        tokHtml.push(
+          '<span class="' + cls + '" data-lh-blank="' + blankOrder + '">' +
+            '<span class="lh-tok-py">' + (t.py ? renderPyHtml(t.py) : '') + '</span>' +
+            '<span class="lh-tok-ch">' + (isFilled ? esc(t.ch) : '？') + '</span>' +
+          '</span>'
+        );
+        blankOrder++;
+      } else {
+        tokHtml.push(
+          '<span class="lh-tok">' +
+            '<span class="lh-tok-py">' + (t.py ? renderPyHtml(t.py) : '') + '</span>' +
+            '<span class="lh-tok-ch">' + esc(t.ch) + '</span>' +
+          '</span>'
+        );
+      }
+    }
+
+    var optHtml = [];
+    for (var j = 0; j < chk.options.length; j++) {
+      var o = chk.options[j];
+      var usedCls = cur.lhUsedOpt[j] ? ' used' : '';
+      var focCls = (j === cur.focusIdx) ? ' focused' : '';
+      optHtml.push(
+        '<button class="lh-opt-card' + focCls + usedCls + '" data-lh-opt="' + j + '">' +
+          esc(o.hz) +
+        '</button>'
+      );
+    }
+
+    cur.container.innerHTML =
+      '<div class="tvg-root">' +
+        renderHeader(cur.lhCheckIdx, checks.length, '句子补字验收 ' + (cur.lhCheckIdx + 1) + ' / ' + checks.length) +
+        '<div class="tvg-stage"><div class="lh-stage">' +
+          '<div class="lh-verify-title">📝 ' + esc(chk.title || '把刚学过的字填回句子里') + '</div>' +
+          '<div class="lh-sent-board">' + tokHtml.join('') + '</div>' +
+          '<div class="lh-opts-row">' + optHtml.join('') + '</div>' +
+          '<div class="lh-feedback" id="lhFeedback">用左右键选出正确的汉字，按 OK 填进黄色空框！</div>' +
+        '</div></div>' +
+        renderFooter([['左右', '选汉字'], ['OK', '填入句子'], ['返回', '退出']]) +
+      '</div>';
+
+    var btns = cur.container.querySelectorAll('[data-lh-opt]');
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].onclick = function () { pickLiteracyVerifyOpt(+this.getAttribute('data-lh-opt')); };
+    }
+  }
+
+  function renderOrderPairCheck(chk) {
+    var checks = cur.game.checks || [];
+    var isPyToHz = (chk.direction === 'py_to_hz');
+    var slotHtml = [];
+    for (var i = 0; i < chk.slots.length; i++) {
+      var s = chk.slots[i];
+      var isCur = (i === cur.lhSlotPos);
+      var isFilled = (i < cur.lhSlotPos);
+      var cls = 'lh-slot' + (isCur ? ' current' : '') + (isFilled ? ' filled' : '');
+      var promptHtml = isPyToHz ? renderPyHtml(s.py) : esc(s.hz);
+      var ansHtml = isFilled ? (isPyToHz ? esc(s.hz) : renderPyHtml(s.py)) : (isCur ? '？' : '·');
+      slotHtml.push(
+        '<div class="' + cls + '">' +
+          '<div class="lh-slot-prompt' + (isPyToHz ? '' : ' is-hz') + '">' + promptHtml + '</div>' +
+          '<div class="lh-slot-ans">' + ansHtml + '</div>' +
+        '</div>'
+      );
+    }
+
+    var optHtml = [];
+    for (var j = 0; j < chk.options.length; j++) {
+      var o = chk.options[j];
+      var usedCls = cur.lhUsedOpt[j] ? ' used' : '';
+      var focCls = (j === cur.focusIdx) ? ' focused' : '';
+      var inner = isPyToHz ? esc(o.value) : renderPyHtml(o.value);
+      optHtml.push(
+        '<button class="lh-opt-card' + (isPyToHz ? '' : ' is-py') + focCls + usedCls + '" data-lh-opt="' + j + '">' +
+          inner +
+        '</button>'
+      );
+    }
+
+    cur.container.innerHTML =
+      '<div class="tvg-root">' +
+        renderHeader(cur.lhCheckIdx, checks.length, '有序配对验收 ' + (cur.lhCheckIdx + 1) + ' / ' + checks.length) +
+        '<div class="tvg-stage"><div class="lh-stage">' +
+          '<div class="lh-verify-title">🎯 ' + esc(chk.title || '按顺序完成配对验收') + '</div>' +
+          '<div class="lh-slots-row">' + slotHtml.join('') + '</div>' +
+          '<div class="lh-opts-row">' + optHtml.join('') + '</div>' +
+          '<div class="lh-feedback" id="lhFeedback">先看高亮框，再从下面乱序卡片里找出正确配对！</div>' +
+        '</div></div>' +
+        renderFooter([['左右', '选卡片'], ['OK', '确认配对'], ['返回', '退出']]) +
+      '</div>';
+
+    var btns = cur.container.querySelectorAll('[data-lh-opt]');
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].onclick = function () { pickLiteracyVerifyOpt(+this.getAttribute('data-lh-opt')); };
+    }
+  }
+
+  function findNextAvailOpt(chk, startIdx, dir) {
+    var n = (chk.options || []).length;
+    if (!n) return 0;
+    var step = (dir === 'left') ? -1 : 1;
+    var idx = startIdx;
+    for (var t = 0; t < n; t++) {
+      idx = (idx + step + n) % n;
+      if (!cur.lhUsedOpt[idx]) return idx;
+    }
+    return startIdx;
+  }
+
+  function pickLiteracyVerifyOpt(optIdx) {
+    if (!cur || cur.locked || cur.phase !== 'lh_verify') return;
+    if (cur.lhUsedOpt[optIdx]) return;
+    var chk = (cur.game.checks || [])[cur.lhCheckIdx];
+    if (!chk) return;
+    var opt = chk.options[optIdx];
+    if (!opt) return;
+
+    var isSentence = (chk.type === 'sentence_fill');
+    var target = isSentence ? chk.blanks[cur.lhSlotPos] : chk.slots[cur.lhSlotPos];
+    if (!target) return;
+
+    var isRight = isSentence
+      ? (opt.hz === target.hz)
+      : ((chk.direction === 'py_to_hz') ? (opt.value === target.hz) : (opt.value === target.py));
+
+    var fb = cur.container.querySelector('#lhFeedback');
+    var btns = cur.container.querySelectorAll('[data-lh-opt]');
+
+    if (isRight) {
+      playSfx('right');
+      cur.lhUsedOpt[optIdx] = true;
+      settleVerifyChar(target.hz, cur.lhSlotTriedWrong);
+      cur.lhSlotTriedWrong = false;
+      cur.lhSlotPos++;
+
+      var totalSlots = isSentence ? chk.blanks.length : chk.slots.length;
+      // 刷新界面显示填入成功
+      cur.focusIdx = findNextAvailOpt(chk, optIdx, 'right');
+      if (isSentence) renderSentenceFillCheck(chk);
+      else renderOrderPairCheck(chk);
+
+      fb = cur.container.querySelector('#lhFeedback');
+      if (cur.lhSlotPos >= totalSlots) {
+        cur.locked = true;
+        if (fb) {
+          fb.className = 'lh-feedback ok';
+          fb.textContent = isSentence ? ('🎉 太棒啦！完整句子：' + chk.sentence) : '🎉 这一组全部配对成功！';
+        }
+        if (isSentence && chk.sentenceAudio) {
+          playAudio(chk.sentenceAudio, chk.sentence);
+        }
+        cur.timer = window.setTimeout(function () {
+          if (!cur) return;
+          cur.lhCheckIdx++;
+          renderLiteracyCheck();
+        }, isSentence ? 2400 : 1200);
+      } else {
+        if (fb) {
+          fb.className = 'lh-feedback ok';
+          fb.textContent = '✨ 选对啦！接着填下一个空吧！';
+        }
+      }
+    } else {
+      playSfx('wrong');
+      cur.lhSlotTriedWrong = true;
+      cur.lhVerifyFailed[target.hz] = true;
+      if (!cur.lhReportedWrong[target.hz]) {
+        cur.lhReportedWrong[target.hz] = true;
+        reportKp(['hz:' + target.hz], false);
+      }
+      if (btns[optIdx]) btns[optIdx].classList.add('wrong');
+      if (fb) {
+        fb.className = 'lh-feedback warn';
+        fb.textContent = '再想想哦！听一听提示：' + (target.leadSpeech || target.hz);
+      }
+      if (target.wrongAudio) playAudio(target.wrongAudio, target.leadSpeech || target.hz);
+      cur.timer = window.setTimeout(function () {
+        if (btns[optIdx]) btns[optIdx].classList.remove('wrong');
+      }, 700);
+    }
+  }
+
+  function renderLiteracySummary() {
+    clearTimers();
+    cur.phase = 'summary';
+    cur.summaryFocus = 0;
+    var sec = Math.max(1, Math.round((Date.now() - cur.startedAt) / 1000));
+    playSfx('right');
+    var mList = cur.lhMasteredList || [];
+    var pList = cur.lhPracticedList || [];
+    var hList = cur.lhHardList || [];
+    var pillHtml = [];
+    for (var i = 0; i < mList.length; i++) pillHtml.push('<span class="lh-sum-pill ok">🌟 ' + esc(mList[i]) + '</span>');
+    for (var j = 0; j < pList.length; j++) pillHtml.push('<span class="lh-sum-pill prac">🟡 ' + esc(pList[j]) + '</span>');
+    for (var k = 0; k < hList.length; k++) pillHtml.push('<span class="lh-sum-pill hard">🔁 ' + esc(hList[k]) + '</span>');
+
+    var subText = '独立真学会 ' + mList.length + ' 字 · 领读巩固 ' + pList.length + ' 字 · 待回炉 ' + hList.length + ' 字 · 用时 ' + sec + ' 秒';
+    cur.container.innerHTML =
+      '<div class="tvg-root">' +
+        renderHeader(cur.total, cur.total, '验收完成') +
+        '<div class="tvg-stage"><div class="tvg-summary">' +
+          '<div class="tvg-summary-icon">' + STAR_SVG + '</div>' +
+          '<div class="tvg-summary-title">大屏识字学堂 · 本轮验收完成！</div>' +
+          '<div class="tvg-summary-sub">' + esc(subText) + '</div>' +
+          '<div class="lh-sum-pills">' + pillHtml.join('') + '</div>' +
+          '<div class="tvg-summary-btns">' +
+            '<button class="tvg-action-btn focused" data-tvg-sum="0">再来一轮</button>' +
+            '<button class="tvg-action-btn" data-tvg-sum="1">完成退出</button>' +
+          '</div>' +
+        '</div></div>' +
+        renderFooter([['左右', '选择'], ['OK', '确认'], ['返回', '退出']]) +
+      '</div>';
+    var btns = cur.container.querySelectorAll('[data-tvg-sum]');
+    for (var b = 0; b < btns.length; b++) {
+      btns[b].onclick = function () {
+        var idx = +this.getAttribute('data-tvg-sum');
+        if (idx === 0) restartGame();
+        else exitGame();
+      };
+    }
+  }
+
   /* ==================== 统一遥控器按键分发 ==================== */
   function moveHorizontal(selector, dir, onFocused) {
     var btns = cur.container.querySelectorAll(selector);
@@ -684,6 +1163,43 @@
       if (action === 'ok') { chooseStroop(cur.focusIdx); return true; }
       return true;
     }
+
+    if (eng === 'literacy_hall') {
+      if (cur.locked) return true;
+      if (cur.phase === 'lh_learn') {
+        if (action === 'left' || action === 'right') {
+          moveHorizontal('[data-lh-act]', action);
+          return true;
+        }
+        if (action === 'up' || action === 'menu') {
+          playLiteracyDemo();
+          return true;
+        }
+        if (action === 'ok') {
+          triggerLiteracyLearnAction(cur.focusIdx);
+          return true;
+        }
+        return true;
+      }
+      if (cur.phase === 'lh_verify') {
+        var chk = (cur.game.checks || [])[cur.lhCheckIdx];
+        if (!chk) return true;
+        if (action === 'left' || action === 'right') {
+          var nextIdx = findNextAvailOpt(chk, cur.focusIdx, action);
+          var oBtns = cur.container.querySelectorAll('[data-lh-opt]');
+          for (var oi = 0; oi < oBtns.length; oi++) oBtns[oi].classList.remove('focused');
+          cur.focusIdx = nextIdx;
+          if (oBtns[nextIdx]) oBtns[nextIdx].classList.add('focused');
+          return true;
+        }
+        if (action === 'ok') {
+          pickLiteracyVerifyOpt(cur.focusIdx);
+          return true;
+        }
+        return true;
+      }
+      return true;
+    }
     return true;
   }
 
@@ -695,7 +1211,7 @@
   function mount(lesson, container, opts) {
     dispose();
     var game = (lesson && lesson.game) || {};
-    var total = (game.rounds && game.rounds.length) || (game.items && game.items.length) || Math.floor(((game.cards || []).length) / 2) || 1;
+    var total = (game.rounds && game.rounds.length) || (game.items && game.items.length) || (game.engine === 'literacy_hall' ? (game.cards || []).length : Math.floor(((game.cards || []).length) / 2)) || 1;
     cur = {
       lesson: lesson,
       game: game,
@@ -713,14 +1229,30 @@
       triedWrong: false,
       timer: 0,
       audioTimer: 0,
+      animTimer: 0,
       strokeGame: null,
       selectedIdx: -1,
       matchedPairs: 0,
       totalPairs: total,
       matchedMap: {},
-      cols: 4
+      cols: 4,
+      lhIdx: 0,
+      lhCheckIdx: 0,
+      lhSlotPos: 0,
+      lhRevealed: true,
+      lhAssisted: {},
+      lhMarkedHard: {},
+      lhVerifyFailed: {},
+      lhReportedWrong: {},
+      lhSettled: {},
+      lhUsedOpt: {},
+      lhSlotTriedWrong: false,
+      lhMasteredList: [],
+      lhPracticedList: [],
+      lhHardList: []
     };
-    if (game.engine === 'star_choice') renderStarChoice();
+    if (game.engine === 'literacy_hall') renderLiteracyLearn();
+    else if (game.engine === 'star_choice') renderStarChoice();
     else if (game.engine === 'star_stroke') renderStarStroke();
     else if (game.engine === 'match_grid') renderMatchGrid();
     else if (game.engine === 'stroop') renderStroop();
