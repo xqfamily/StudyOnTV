@@ -868,6 +868,7 @@
     var chk = checks[cur.lhCheckIdx];
     cur.phase = 'lh_verify';
     cur.locked = false;
+    cur.lhAdvanceReady = false;
     cur.lhSlotPos = 0;
     cur.lhUsedOpt = {};
     cur.lhSlotTriedWrong = false;
@@ -1037,18 +1038,33 @@
       fb = cur.container.querySelector('#lhFeedback');
       if (cur.lhSlotPos >= totalSlots) {
         cur.locked = true;
+        cur.lhAdvanceReady = true;
+        var waitMs = 1500;
+        if (isSentence) {
+          var durMs = (chk.sentenceDurationMs && chk.sentenceDurationMs > 0)
+            ? chk.sentenceDurationMs
+            : Math.max(4500, Math.min(10500, String(chk.sentence || '').length * 340 + 1400));
+          // 260ms 避开叮咚音效 + 完整 MP3 时长 + 1600ms 电视缓冲与尾韵留白，确保绝不截断整句朗读
+          waitMs = durMs + 1860;
+        }
         if (fb) {
           fb.className = 'lh-feedback ok';
-          fb.textContent = isSentence ? ('太棒啦！完整句子：' + chk.sentence) : '这一组全部配对成功！';
+          fb.textContent = isSentence
+            ? ('太棒啦！正在朗读：' + chk.sentence + '（听完自动继续，按 OK 立即下一关）')
+            : '这一组全部配对成功！马上进入下一关…';
         }
         if (isSentence && chk.sentenceAudio) {
-          playAudio(chk.sentenceAudio, chk.sentence);
+          cur.audioTimer = window.setTimeout(function () {
+            if (!cur || cur.phase !== 'lh_verify') return;
+            playAudio(chk.sentenceAudio, chk.sentence);
+          }, 260);
         }
         cur.timer = window.setTimeout(function () {
           if (!cur) return;
+          cur.lhAdvanceReady = false;
           cur.lhCheckIdx++;
           renderLiteracyCheck();
-        }, isSentence ? 2400 : 1200);
+        }, waitMs);
       } else {
         if (fb) {
           fb.className = 'lh-feedback ok';
@@ -1202,6 +1218,22 @@
     }
 
     if (eng === 'literacy_hall') {
+      if (cur.phase === 'lh_verify' && cur.lhAdvanceReady) {
+        var doneChk = (cur.game.checks || [])[cur.lhCheckIdx];
+        if (action === 'ok' || action === 'right') {
+          clearTimers();
+          cur.lhAdvanceReady = false;
+          cur.locked = false;
+          cur.lhCheckIdx++;
+          renderLiteracyCheck();
+          return true;
+        }
+        if ((action === 'up' || action === 'menu') && doneChk && doneChk.sentenceAudio) {
+          playAudio(doneChk.sentenceAudio, doneChk.sentence);
+          return true;
+        }
+        return true;
+      }
       if (cur.locked) return true;
       if (cur.phase === 'lh_learn') {
         if (action === 'left' || action === 'right') {
