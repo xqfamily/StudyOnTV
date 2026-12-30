@@ -894,9 +894,11 @@
         var isCur = (blankOrder === cur.lhSlotPos);
         var isFilled = (blankOrder < cur.lhSlotPos);
         var cls = 'lh-tok blank' + (isCur ? ' current' : '') + (isFilled ? ' filled' : '');
+        // 裸字挑战模式（hidePinyin=true）下，未填对前不亮出空位上方拼音，防止孩子“看拼音选字”绕过字形识别
+        var showBlankPy = isFilled || !cur.game.hidePinyin;
         tokHtml.push(
           '<span class="' + cls + '" data-lh-blank="' + blankOrder + '">' +
-            '<span class="lh-tok-py">' + (t.py ? renderPyHtml(t.py) : '') + '</span>' +
+            '<span class="lh-tok-py">' + (showBlankPy && t.py ? renderPyHtml(t.py) : '&nbsp;') + '</span>' +
             '<span class="lh-tok-ch">' + (isFilled ? esc(t.ch) : '？') + '</span>' +
           '</span>'
         );
